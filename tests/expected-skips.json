@@ -147,5 +147,16 @@
       "tests.test_heap_flat.HeapFlat.test_truncated_input",
       "tests.test_heap_flat.HeapFlat.test_unwritable_output"
     ]
+  },
+  {
+    "why": "The test limits the child's address space (RLIMIT_AS) to show that a huge -j cannot ask for unbounded memory. The sanitizer jobs preload a runtime that reserves very large address ranges and then fails to map memory under that limit (AddressSanitizer: out of memory), so the test runs in the tests job.",
+    "reason": "an address-space limit cannot be set under a sanitizer runtime, which reserves its own address ranges",
+    "jobs": [
+      "asan",
+      "tsan"
+    ],
+    "tests": [
+      "tests.test_jobs_cap.JobsCap.test_a_huge_worker_count_is_capped"
+    ]
   }
 ]

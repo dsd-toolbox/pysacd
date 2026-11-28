@@ -31,6 +31,17 @@ except ImportError:             # Windows has no resource module
     resource = None
 
 
+def _sanitizer_build() -> bool:
+    """A sanitizer job preloads its runtime, which reserves address space; RLIMIT_AS would make it fail to map."""
+    preload = os.environ.get("LD_PRELOAD", "")
+    return any(name in preload for name in ("asan", "tsan", "ubsan")) or "-fsanitize" in os.environ.get(
+        "PYSACD_FUZZ_CFLAGS", "")
+
+
+SANITIZER = "an address-space limit cannot be set under a sanitizer runtime, which reserves its own address ranges"
+
+
+@unittest.skipIf(_sanitizer_build(), SANITIZER)
 @unittest.skipUnless(dst.HAVE_NATIVE, "native helper not built (make)")
 @unittest.skipUnless(resource is not None and hasattr(resource, "RLIMIT_AS") and sys.platform.startswith("linux"),
                      "needs RLIMIT_AS (Linux)")
