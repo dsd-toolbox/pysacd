@@ -1,0 +1,36 @@
+# Required check "security-approvals" (a commit status posted here).
+# Green at once when the pull request touches no path in .github/security-paths; otherwise green
+# only with two approvals from distinct accounts in .github/security-reviewers, both on the head
+# commit. The workflow runs from the default branch (pull_request_target), checks out that branch
+# only, and reads the file list and the reviews through the API: no code from the pull request runs.
+name: security-approvals
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  statuses: write
+  pull-requests: read
+
+concurrency:
+  group: security-approvals-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  evaluate:
+    name: evaluate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Evaluate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/security_approvals.py

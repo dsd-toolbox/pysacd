@@ -1,0 +1,30 @@
+# Reads untrusted disc images and network data (the C engine is memory-unsafe)
+csrc/**                     # C engine: parses SACD images, DST decoding, PCM conversion (about 2,100 lines of C)
+src/pysacd/safetext.py      # neutralises hostile disc text (shell tricks, terminal escape codes)
+src/pysacd/safeio.py        # keeps written files inside the output folder (".." and symlink defence)
+src/pysacd/rootcheck.py     # refuses or warns about running as root
+src/pysacd/remote.py        # PS3 network protocol client: bytes from a network peer
+src/pysacd/isrcsubmit.py    # sends data to MusicBrainz with the user's account credentials
+# What gets built into the wheel a user installs
+setup.py                    # runs at build time; downloads and links prebuilt libraries
+tools/scarletbook.py        # downloads and checks (hash, attestation) the pinned scarletbook library
+tools/dsd2pcm.py            # builds the pinned dsd2pcm library from source
+scripts/build-libflac.sh    # builds the libflac that ships inside the wheels
+# Promises to users
+SECURITY.md                 # reporting and support promises
+# DECISION 3 (documentation promises): delete this block to leave the threat model out
+docs/security.md            # the threat model: what pysacd promises about hostile input
+# DECISION 2 (pipeline files): delete this block if a separate rule already reviews pipeline changes
+.github/workflows/workflow.yml   # builds wheels, attests them, publishes to PyPI (trusted publishing)
+.github/workflows/ci.yml         # holds the sanitizer job, fuzz smoke test and the pin-attestation check
+.github/workflows/fuzz.yml       # fuzzing of the C engine
+Makefile                    # compiler hardening flags of the C engine and wheel build
+tools/check_cet.py          # release check that the wheels carry CET protection
+tools/check_release_tag.py  # release check: tag matches version
+# The checks themselves (DRAFT, added by the pipeline setup)
+.github/workflows/security-approvals.yml
+.github/workflows/auto-tag.yml
+.github/scripts/security_approvals.py
+.github/scripts/auto_tag.py
+.github/security-paths
+.github/security-reviewers

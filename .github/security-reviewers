@@ -1,0 +1,3 @@
+# Accounts whose approvals count for the security-approvals check, one login per line.
+# DRAFT: empty until the two reviewer accounts exist; with fewer than two, a pull request that
+# touches a path in security-paths cannot go green.

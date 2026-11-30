@@ -1,0 +1,75 @@
+# Tag by rule. Minor and patch versions come from the commit subjects since the last tag
+# (feat -> minor, fix -> patch); a breaking change opens an issue instead. The tag is made only
+# when the lab's candidate gate reported success for this exact commit (status lab-candidate-gate)
+# and the manifest and CHANGELOG already name the version. release.yml then publishes on the tag.
+# Off until the repository variable AUTO_TAG is "on".
+# Major versions: run this workflow by hand with the version; the environment major-release
+# needs the owner's approval.
+name: auto-tag
+
+on:
+  push:
+    branches: [main, master]
+  status:
+  workflow_dispatch:
+    inputs:
+      major_version:
+        description: "Major release to tag, e.g. 1.0.0 (needs the owner's approval)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-tag
+  cancel-in-progress: false
+
+jobs:
+  rule:
+    name: rule
+    if: >-
+      vars.AUTO_TAG == 'on' && github.event_name != 'workflow_dispatch' &&
+      (github.event_name == 'push' || (github.event.context == 'lab-candidate-gate' && github.event.state == 'success' && github.event.sha == github.sha))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: auto-tag
+    permissions:
+      contents: read
+      issues: write
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rule
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          APP_ID: ${{ secrets.RELEASE_APP_ID }}
+          APP_KEY: ${{ secrets.RELEASE_APP_KEY }}
+        run: python3 .github/scripts/auto_tag.py
+
+  major:
+    name: major
+    if: vars.AUTO_TAG == 'on' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: major-release
+    permissions:
+      contents: read
+      issues: write
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rule
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          APP_ID: ${{ secrets.RELEASE_APP_ID }}
+          APP_KEY: ${{ secrets.RELEASE_APP_KEY }}
+          MAJOR_VERSION: ${{ inputs.major_version }}
+        run: python3 .github/scripts/auto_tag.py
