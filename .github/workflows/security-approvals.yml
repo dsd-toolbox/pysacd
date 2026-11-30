@@ -6,7 +6,7 @@
 name: security-approvals
 
 on:
-  pull_request_target:
+  pull_request_target:  # zizmor: ignore[dangerous-triggers] reads the file list and reviews through the API; checks out only the default branch; no pull request code runs
     types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted, dismissed]
