@@ -4,8 +4,11 @@
 Green at once when the PR touches no path listed in .github/security-paths (read from the base
 branch). Otherwise green only when at least two distinct accounts from .github/security-reviewers
 (base branch) have an APPROVED review as their latest review, made on the exact head commit.
-Reads the PR's file list and reviews through the API; runs no code from the PR."""
-import fnmatch, json, os, re, sys, urllib.request
+Reads the PR's file list and reviews through the API; runs no code from the PR."""  # noqa: EXE001
+import json
+import os
+import re
+import urllib.request
 
 
 def read_lines(path):
@@ -60,8 +63,8 @@ def evaluate(files, reviews, head, author, patterns, reviewers, need=2):
     if blocking:
         return "failure", "changes requested by " + ", ".join(blocking)
     if len(ok) >= need:
-        return "success", "%d approvals on this commit (%s)" % (len(ok), ", ".join(sorted(ok)))
-    return "failure", "security paths touched (%s%s): %d of %d approvals on this commit" % (
+        return "success", "%d approvals on this commit (%s)" % (len(ok), ", ".join(sorted(ok)))  # noqa: UP031
+    return "failure", "security paths touched (%s%s): %d of %d approvals on this commit" % (  # noqa: UP031
         ", ".join(hit[:3]), " ..." if len(hit) > 3 else "", len(ok), need)
 
 
@@ -78,7 +81,7 @@ def api(method, path, token, body=None):
 def pages(path, token):
     out, n = [], 1
     while True:
-        chunk = api("GET", "%s%sper_page=100&page=%d" % (path, "&" if "?" in path else "?", n), token)
+        chunk = api("GET", "%s%sper_page=100&page=%d" % (path, "&" if "?" in path else "?", n), token)  # noqa: UP031
         out += chunk
         if len(chunk) < 100:
             return out
@@ -87,22 +90,22 @@ def pages(path, token):
 
 def main():
     token, repo = os.environ["GH_TOKEN"], os.environ["GITHUB_REPOSITORY"]
-    ev = json.load(open(os.environ["GITHUB_EVENT_PATH"]))
+    ev = json.load(open(os.environ["GITHUB_EVENT_PATH"]))  # noqa: SIM115
     pr = ev["pull_request"]
     num, head, author = pr["number"], pr["head"]["sha"], pr["user"]["login"]
     state, desc = "failure", "check could not run"
     try:
         files = []
-        for f in pages("/repos/%s/pulls/%d/files" % (repo, num), token):
+        for f in pages("/repos/%s/pulls/%d/files" % (repo, num), token):  # noqa: UP031
             files += [f["filename"]] + ([f["previous_filename"]] if f.get("previous_filename") else [])
         patterns = read_lines(".github/security-paths")
         reviewers = set(read_lines(".github/security-reviewers"))
-        reviews = pages("/repos/%s/pulls/%d/reviews" % (repo, num), token)
+        reviews = pages("/repos/%s/pulls/%d/reviews" % (repo, num), token)  # noqa: UP031
         state, desc = evaluate(files, reviews, head, author, patterns, reviewers)
-    except Exception as e:  # fail closed
+    except Exception as e:  # fail closed  # noqa: BLE001
         desc = "check could not run: " + type(e).__name__
-    url = "%s/%s/actions/runs/%s" % (os.environ.get("GITHUB_SERVER_URL", "https://github.com"), repo, os.environ.get("GITHUB_RUN_ID", ""))
-    api("POST", "/repos/%s/statuses/%s" % (repo, head), token,
+    url = "{}/{}/actions/runs/{}".format(os.environ.get("GITHUB_SERVER_URL", "https://github.com"), repo, os.environ.get("GITHUB_RUN_ID", ""))
+    api("POST", f"/repos/{repo}/statuses/{head}", token,
         {"state": state, "context": "security-approvals", "description": desc[:140], "target_url": url})
     print(state, desc)
 
