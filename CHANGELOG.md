@@ -10,6 +10,11 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ## [Unreleased]
 
+### Fixed
+
+- The Makefile quotes the Python interpreter in its recipes, so a build whose Python path contains a
+  space (for example `C:\Program Files`) no longer fails (#229).
+
 ## [0.6.0] - 2026-11-25
 
 PCM conversion now goes through [dsd2pcm](https://github.com/dsd-toolbox/dsd2pcm-rs) 0.2, and FLAC
