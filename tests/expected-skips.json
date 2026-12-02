@@ -104,7 +104,7 @@
     ]
   },
   {
-    "why": "The sanitizer builds are HARDEN=0 (no -fcf-protection), so the engine carries no SHSTK mark to enforce.",
+    "why": "The ASan job builds with HARDEN=0 (no -fcf-protection) on Fedora, whose compiler does not mark objects for shadow stacks by default, so the engine carries no SHSTK mark to enforce. The TSan job also builds with HARDEN=0 but on the runner's Ubuntu compiler, which marks by default, so its engine is marked.",
     "reason": "the engine is not SHSTK-marked (not x86-64 glibc, or a HARDEN=0 sanitizer build)",
     "jobs": [
       "asan"
