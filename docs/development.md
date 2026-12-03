@@ -613,7 +613,7 @@ Every pull request runs:
 - **CodeQL** (Python, C, workflows) and **semgrep**.
 - **A check for private names**, in files and commit identities (`scripts/check-private-names.sh`).
   It fails when it cannot run, for example on an invalid name list;
-  `tests/test_check_private_names.py` tests it.
+  `tests/test_check_private_names.py` tests it. Stopgap of 3 Dec 2026: the identity check lets the agents' commit address (`<product>-agent@noreply` plus the lab's private domain, matched as a whole e-mail) pass; it is removed when the agents get a publishable bot identity, and commits carrying it must not be published to the public mirror as they are.
 - **scarletbook provenance**: every archive pinned in `scarletbook.lock` must match its digest
   and carry a valid build provenance attestation from scarletbook-rs's release workflow, for the
   pinned tag and commit (see [the scarletbook library](#the-scarletbook-library)).

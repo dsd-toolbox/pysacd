@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = Path(os.environ.get("CHECK_PRIVATE_NAMES_SCRIPT", ROOT / "scripts" / "check-private-names.sh"))
 FAKE = "zq" + "fakeprivname"  # the fake PRIVATE_NAMES regex
 HIT = "a line naming " + FAKE + " here\n"
+AGENT = "pysacd-agent@noreply." + "home.arpa"  # the agents' commit address (stopgap exemption)
 PRIVATE_IP = "192." + "168.77.7"
 
 
@@ -162,6 +163,39 @@ class CheckPrivateNames(unittest.TestCase):
         r = self.check()
         self.assert_status(r, 1)
         self.assertIn("commit identities", r.stdout)
+
+    # Stopgap of 3 Dec 2026: only the whole agent commit e-mail is exempt
+
+    def test_agent_address_in_identities_passes(self):
+        self.write("c.txt", "clean\n")
+        self.commit(GIT_AUTHOR_EMAIL=AGENT, GIT_COMMITTER_EMAIL=AGENT)
+        self.assert_status(self.check(), 0)
+
+    def test_other_addresses_in_identities_still_fail(self):
+        for bad in (
+            "someone@host." + "home.arpa",
+            "agent@noreply." + "home.arpa.evil",
+            "x." + AGENT,
+            AGENT + ".evil",
+            AGENT.replace("p", "P", 1),
+            "a_b-agent@noreply." + "home.arpa",
+        ):
+            with self.subTest(bad=bad):
+                self.write("c.txt", bad + "\n")  # a distinct commit each time
+                self.commit(GIT_AUTHOR_EMAIL=bad)
+                self.assert_status(self.check(BASE_SHA=self.git("rev-parse", "HEAD~1").strip()), 1)
+
+    def test_agent_address_in_a_name_still_fails(self):
+        self.write("c.txt", "clean\n")
+        self.commit(GIT_AUTHOR_NAME="Agent " + AGENT, GIT_AUTHOR_EMAIL=AGENT)
+        self.assert_status(self.check(), 1)
+
+    def test_agent_address_in_a_file_still_fails(self):
+        for text in (AGENT, "noreply." + "home.arpa"):
+            with self.subTest(text=text):
+                self.write("d.txt", "see " + text + "\n")
+                self.commit(GIT_AUTHOR_EMAIL=AGENT)
+                self.assert_status(self.check(), 1)
 
     def test_base_sha_limits_the_identities_checked(self):
         self.write("c.txt", "clean\n")
