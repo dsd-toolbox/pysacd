@@ -413,8 +413,9 @@ that gives the same PCM bytes: the golden test (`tests/test_pcm_dsd2pcm.py`) che
 `tests/fixtures/pcm-goldens.json`.
 On Windows, put MSYS2's `ucrt64/bin` before Rust's bin directory on PATH when you run `make`
 yourself: Rust's windows-gnu toolchain carries its own, older `libwinpthread-1.dll` there, and
-MSYS2's gcc fails without a message when its compiler loads that one. The wheel build (`pip`,
-`setup.py`) puts the compiler's directory first itself.
+MSYS2's gcc fails without a message when its compiler loads that one. The same holds for the wheel
+build (`pip`, `setup.py`): they do not reorder PATH, so `ucrt64/bin` must come before any directory
+that holds `libwinpthread-1.dll`, Rust's bin included.
 
 **Building offline.** `make DSD2PCM_DIR=DIR` (or `DSD2PCM_DIR=DIR pip install .`) uses a library
 in DIR: `include/dsd2pcm.h` and `lib/libdsd2pcm.a`. `tools/dsd2pcm.py fetch --source FILE` builds
@@ -466,10 +467,10 @@ Without it most tests fail at once. A standard Windows user can't create symlink
 symlink checks of `tests/test_hardening.py` skip that part there.
 
 On Windows the tests that compile a helper (the DST test encoder, the FLAC dump tool) use `$CC`, else
-`cc`, `gcc` or `clang` as `shutil.which` finds them, so MSYS2's `ucrt64/bin` may sit anywhere on the
-PowerShell PATH. The tests put the compiler's own directory first on the PATH of that one build, so
-Rust's older `libwinpthread-1.dll` cannot break it. With no compiler, or when the build fails, they
-skip, and the reason gives the compiler's path, its exit code and its output.
+`cc`, `gcc` or `clang` as `shutil.which` finds them, and they do not reorder PATH. MSYS2's `ucrt64/bin`
+must come before any directory that holds `libwinpthread-1.dll` (Rust's bin), or the build fails
+silently; `tests/test_path_order.py` fails on the Windows PATH when it does not. With no compiler, or when the
+build fails, the helper tests skip, and the reason gives the compiler's path, its exit code and its output.
 
 With `SACD_EXTRACT=/path/to/sacd_extract` and `PYSACD_TEST_ISO` set, the tests also
 copy the ISO through `ps3sim` with the real `sacd_extract -I` and check that the copy
