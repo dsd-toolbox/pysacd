@@ -165,8 +165,7 @@
     "jobs": [
       "tests",
       "asan",
-      "tsan",
-      "oracle"
+      "tsan"
     ],
     "tests": [
       "tests.test_path_order.PathOrder.test_compiler_is_ahead_of_any_other_libwinpthread"
