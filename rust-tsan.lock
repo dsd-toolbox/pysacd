@@ -1,0 +1,19 @@
+{
+  "comment": "What the CI TSan job builds the scarletbook and dsd2pcm Rust libraries with (#232, tools/rust_tsan.py): a pinned nightly Rust (-Zsanitizer=thread needs nightly; -Zbuild-std rebuilds the standard library with it, so its locks and atomics are seen too) and the pinned scarletbook source release. dsd2pcm's source is the one in dsd2pcm.lock. Move the nightly by taking another dated build from static.rust-lang.org/dist and its SHA-256 files; move scarletbook with scarletbook.lock's version and a new source digest.",
+  "nightly": {
+    "date": "2026-12-01",
+    "host": "x86_64-unknown-linux-gnu",
+    "components": {
+      "rustc-nightly-x86_64-unknown-linux-gnu": "c64b6c275bb46104f5c1318f025f11ae2ff5a945240c2be4cb9accb1f71395fc",
+      "cargo-nightly-x86_64-unknown-linux-gnu": "178b54e8db594e818c0ebffae7789cfbea7a49bb5ef9f14b71311d7c27babd6e",
+      "rust-std-nightly-x86_64-unknown-linux-gnu": "c399da246f0ca2adfab39a285b4655dcf2701ecb67962ef406cf464966d2911b",
+      "rust-src-nightly": "9655d013e860d748aeb61a251ed85a564588fb35f5cffaadafc9572db7e4db66"
+    }
+  },
+  "scarletbook": {
+    "version": "1.0.2",
+    "url": "https://github.com/aclater/scarletbook-rs/archive/refs/tags/v1.0.2.tar.gz",
+    "top": "scarletbook-rs-1.0.2",
+    "sha256": "8e69177d9af5a3ce1adbbe82eaad6fa03f15b1c03550dafd949d1a3cd6d0c82c"
+  }
+}
