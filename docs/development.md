@@ -516,9 +516,16 @@ TMPDIR=build/fuzz-tmp build/fuzz_engine -max_len=4194304 -jobs=2 -workers=2 -rss
 
 The harness writes its outputs (up to a few MB each, removed after each run) to a directory under
 `$TMPDIR`, else `/tmp`; point it at a disk rather than a small tmpfs. For ThreadSanitizer instead
-of ASan and UBSan, `rm -f build/fuzz_engine && make FUZZ_SAN=thread fuzz`, and run it with
-`TSAN_OPTIONS=suppressions=tests/tsan.supp` (the uninstrumented Rust code in the scarletbook
-library, as in CI's TSan job).
+of ASan and UBSan, build the Rust libraries for TSan as CI's TSan job does (next paragraph), then
+`rm -f build/fuzz_engine && make FUZZ_SAN=thread SCARLETBOOK_DIR=... DSD2PCM_DIR=... fuzz`. No suppressions are needed.
+
+The TSan job builds the scarletbook and dsd2pcm Rust libraries for TSan, so that the locks and
+atomics inside them are visible and a report means something (#232). `python3 -I tools/rust_tsan.py
+toolchain --dest DIR` installs the pinned nightly Rust (rust-tsan.lock; SHA-256 checked); with
+`DIR/bin` first on `PATH`, `python3 -I tools/rust_tsan.py build --dest OUT` builds both with
+`-Zsanitizer=thread -Zbuild-std` into `OUT/scarletbook` and `OUT/dsd2pcm`, which are then the
+`SCARLETBOOK_DIR` and `DSD2PCM_DIR` of `make`. The scarletbook source is the release in rust-tsan.lock
+(move it with scarletbook.lock); dsd2pcm's is the one in dsd2pcm.lock.
 
 The seeds are pysacd's hostile corpus (`tests/sacdgen.py`), DST discs built by the test
 encoder, and configured runs (`cfg-*.iso`) that each reach one of the paths above. A crashing

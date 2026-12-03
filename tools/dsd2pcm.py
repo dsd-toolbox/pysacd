@@ -80,6 +80,7 @@ ALLOW_PRERELEASE = "PYSACD_DSD2PCM_ALLOW_PRERELEASE"
 STAMP = ".pysacd-dsd2pcm"           # in DEST: "<version> <target> <how> <sha256>" of what is there
 MAX_DOWNLOAD = 256 << 20            # a Rust compiler archive is about 110 MB
 TIMEOUT = 120
+TSAN = False    # `fetch --tsan`: build from source for ThreadSanitizer (nightly, -Zbuild-std)
 
 # The shared helpers (target detection, digests, safe unpacking) are scarletbook.py's. Loaded by
 # path: setup.py runs both tools with -I, which leaves this directory off sys.path.
@@ -243,6 +244,8 @@ def rustflags(target: str, src: Path, target_dir: Path | None = None) -> str:
     # chosen at run time). No build paths in the library: the source's, and cargo's target
     # directory's, which Windows objects name in their CodeView records (S_OBJNAME).
     flags = ["-C", "target-cpu=x86-64"] if target.startswith("x86_64-") else []
+    if TSAN:
+        flags += ["-Zsanitizer=thread"]
     remaps = [f"--remap-path-prefix={target_dir}=/target"] if target_dir else []
     return "\x1f".join([*flags, *remaps, f"--remap-path-prefix={src}=/dsd2pcm"])
 
@@ -324,6 +327,9 @@ def build_from_source(lock: dict, target: str, dest: Path, source: Path | None, 
     unpack_source(tarball, source_top(lock), src)
     check_version(lock, workspace_version(src))
     offline = capi_src(lock)
+    layout_capi = offline
+    if TSAN:    # -Zbuild-std needs the registry for the standard library's own dependencies
+        offline = False
     env = cargo_env(target, src, work, keep_index=not offline)
     if offline:     # the C library's own workspace needs nothing from a registry
         env["CARGO_NET_OFFLINE"] = "true"
@@ -333,6 +339,8 @@ def build_from_source(lock: dict, target: str, dest: Path, source: Path | None, 
     # static library: no shared library is linked.
     cmd = [cargo, "rustc", "--release", "--locked", *(["--offline"] if offline else []), "--no-default-features",
            "-p", "dsd2pcm-capi", "--lib", "--target", target, "--crate-type", "staticlib"]
+    if TSAN:    # needs the nightly toolchain from `tools/rust_tsan.py toolchain` first on PATH
+        cmd[1:1] = ["-Zbuild-std=std,panic_abort"]
 
     print(f"dsd2pcm: building {lock['version']} for {target} from source: {' '.join(cmd[1:])}", file=sys.stderr)
     if subprocess.run(cmd, cwd=src, env=env, check=False).returncode:  # nosemgrep: dangerous-subprocess-use-tainted-env-args  # the builder's own cargo, no shell
@@ -340,7 +348,7 @@ def build_from_source(lock: dict, target: str, dest: Path, source: Path | None, 
     (dest / "lib").mkdir(parents=True)
     (dest / "include").mkdir()
     shutil.copyfile(work / "target" / target / "release" / "libdsd2pcm.a", dest / "lib" / "libdsd2pcm.a")
-    header = src / "include" / "dsd2pcm.h" if offline else src / "crates" / "dsd2pcm-capi" / "include" / "dsd2pcm.h"
+    header = src / "include" / "dsd2pcm.h" if layout_capi else src / "crates" / "dsd2pcm-capi" / "include" / "dsd2pcm.h"
     shutil.copyfile(header, dest / "include" / "dsd2pcm.h")
     for lic in LICENCE_FILES:
         shutil.copyfile(src / lic, dest / lic)
@@ -422,7 +430,9 @@ def fetch(dest: Path, target: str, archive: Path | None, source: Path | None) ->
     from_source = not lock.get("use_archives") or os.environ.get("DSD2PCM_FROM_SOURCE") == "1" \
         or target not in lock["assets"]
     digest = lock["source"]["sha256"] if from_source else lock["assets"][target]["sha256"]
-    want = f"{lock['version']} {target} {'source' if from_source else 'release'} {digest}"
+    if TSAN and not from_source:
+        raise FetchError("--tsan builds from source: the release archives are not built for TSan")
+    want = f"{lock['version']} {target} {'source+tsan' if TSAN else 'source' if from_source else 'release'} {digest}"
     stamp = dest / STAMP
     if stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == want \
             and (dest / "lib" / "libdsd2pcm.a").is_file():
@@ -554,6 +564,9 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--target", help="a Rust target triple, instead of asking the compiler")
     f.add_argument("--archive", type=Path, help="a local copy of the release archive (checked like a download)")
     f.add_argument("--source", type=Path, help="a local copy of the source archive (checked like a download)")
+    f.add_argument("--tsan", action="store_true",
+                   help="build from source for ThreadSanitizer (-Zsanitizer=thread -Zbuild-std; needs the "
+                        "nightly from tools/rust_tsan.py on PATH)")
     t = sub.add_parser("toolchain", help="install the pinned Rust toolchain")
     t.add_argument("--dest", type=Path, required=True)
     t.add_argument("--host", help="the Rust host triple (default: this machine)")
@@ -566,6 +579,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         if args.cmd == "fetch":
+            global TSAN
+            TSAN = args.tsan
             target = args.target or os.environ.get("DSD2PCM_TARGET") or os.environ.get("SCARLETBOOK_TARGET") \
                 or sb.detect_target(args.cc)
             print(fetch(args.dest, target, args.archive, args.source).as_posix())

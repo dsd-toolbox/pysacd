@@ -12,6 +12,10 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ### Added
 
+- CI's TSan job builds the scarletbook and dsd2pcm Rust libraries for ThreadSanitizer
+  (`tools/rust_tsan.py`, pinned nightly in `rust-tsan.lock`, `-Zsanitizer=thread -Zbuild-std`) and
+  no longer suppresses reports inside them (`tests/tsan.supp` is gone), so a report from the job
+  means something (#232).
 - A heap-flat memory gate in the test suite (`tests/test_heap_flat.py`) and in the
   [release test plan](docs/release-test-plan.md#heap-flat-memory-gate): an exact counting `malloc`
   shim reads the live bytes after each of 100 conversions in one process, over six cases, and three
