@@ -42,6 +42,7 @@ from pysacd.toc import read_toc
 
 sys.path.insert(0, os.path.dirname(__file__))
 import sacdgen
+from buildenv import compiler_env
 
 ROOT = Path(__file__).resolve().parents[1]
 FRAME = 4704
@@ -877,7 +878,7 @@ class FlacEqualsWav(unittest.TestCase):
             # the compiler's own directory first on PATH: on Windows its programs (cc1, as) load the first
             # libwinpthread DLL on PATH, and the pinned Rust's older one fails them silently (setup.py
             # does the same for make)
-            cc_env = dict(os.environ, PATH=os.pathsep.join([str(Path(cc).parent), os.environ.get("PATH", "")]))
+            cc_env = compiler_env(cc)
             if subprocess.run(cmd, check=False, capture_output=True, env=cc_env).returncode:
                 # a static libFLAC (the wheel builds') needs its private libraries too
                 static = subprocess.run([pkg_config, "--static", "--libs", "flac"], capture_output=True, text=True,

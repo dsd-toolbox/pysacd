@@ -465,6 +465,12 @@ shell, [Windows](install/windows.md#build-from-source-developers)), `_sacdconv.s
 Without it most tests fail at once. A standard Windows user can't create symlinks, so the two
 symlink checks of `tests/test_hardening.py` skip that part there.
 
+On Windows the tests that compile a helper (the DST test encoder, the FLAC dump tool) use `$CC`, else
+`cc`, `gcc` or `clang` as `shutil.which` finds them, so MSYS2's `ucrt64/bin` may sit anywhere on the
+PowerShell PATH. The tests put the compiler's own directory first on the PATH of that one build, so
+Rust's older `libwinpthread-1.dll` cannot break it. With no compiler, or when the build fails, they
+skip, and the reason gives the compiler's path, its exit code and its output.
+
 With `SACD_EXTRACT=/path/to/sacd_extract` and `PYSACD_TEST_ISO` set, the tests also
 copy the ISO through `ps3sim` with the real `sacd_extract -I` and check that the copy
 is byte-identical.

@@ -43,8 +43,10 @@ def _native_has_flac() -> bool:
 try:
     dstenc.load()
     HAVE_ENCODER = True
-except Exception:  # noqa: BLE001 - any failure to load means "unavailable"; tests skip
+    ENCODER_WHY = ""
+except Exception as _e:  # noqa: BLE001 - any failure to load means "unavailable"; tests skip
     HAVE_ENCODER = False
+    ENCODER_WHY = str(_e)
 
 SACD_EXTRACT = os.environ.get("SACD_EXTRACT")
 DST_ERR_INVALID = -1
