@@ -413,8 +413,9 @@ that gives the same PCM bytes: the golden test (`tests/test_pcm_dsd2pcm.py`) che
 `tests/fixtures/pcm-goldens.json`.
 On Windows, put MSYS2's `ucrt64/bin` before Rust's bin directory on PATH when you run `make`
 yourself: Rust's windows-gnu toolchain carries its own, older `libwinpthread-1.dll` there, and
-MSYS2's gcc fails without a message when its compiler loads that one. The wheel build (`pip`,
-`setup.py`) puts the compiler's directory first itself.
+MSYS2's gcc fails without a message when its compiler loads that one. The same holds for the wheel
+build (`pip`, `setup.py`): they do not reorder PATH, so `ucrt64/bin` must come before any directory
+that holds `libwinpthread-1.dll`, Rust's bin included.
 
 **Building offline.** `make DSD2PCM_DIR=DIR` (or `DSD2PCM_DIR=DIR pip install .`) uses a library
 in DIR: `include/dsd2pcm.h` and `lib/libdsd2pcm.a`. `tools/dsd2pcm.py fetch --source FILE` builds
@@ -465,6 +466,12 @@ shell, [Windows](install/windows.md#build-from-source-developers)), `_sacdconv.s
 Without it most tests fail at once. A standard Windows user can't create symlinks, so the two
 symlink checks of `tests/test_hardening.py` skip that part there.
 
+On Windows the tests that compile a helper (the DST test encoder, the FLAC dump tool) use `$CC`, else
+`cc`, `gcc` or `clang` as `shutil.which` finds them, and they do not reorder PATH. MSYS2's `ucrt64/bin`
+must come before any directory that holds `libwinpthread-1.dll` (Rust's bin), or the build fails
+silently; `tests/test_path_order.py` fails on the Windows PATH when it does not. With no compiler, or when the
+build fails, the helper tests skip, and the reason gives the compiler's path, its exit code and its output.
+
 With `SACD_EXTRACT=/path/to/sacd_extract` and `PYSACD_TEST_ISO` set, the tests also
 copy the ISO through `ps3sim` with the real `sacd_extract -I` and check that the copy
 is byte-identical.
@@ -509,9 +516,18 @@ TMPDIR=build/fuzz-tmp build/fuzz_engine -max_len=4194304 -jobs=2 -workers=2 -rss
 
 The harness writes its outputs (up to a few MB each, removed after each run) to a directory under
 `$TMPDIR`, else `/tmp`; point it at a disk rather than a small tmpfs. For ThreadSanitizer instead
-of ASan and UBSan, `rm -f build/fuzz_engine && make FUZZ_SAN=thread fuzz`, and run it with
-`TSAN_OPTIONS=suppressions=tests/tsan.supp` (the uninstrumented Rust code in the scarletbook
-library, as in CI's TSan job).
+of ASan and UBSan, build the Rust libraries for TSan as CI's TSan job does (next paragraph), then
+`rm -f build/fuzz_engine && make FUZZ_SAN=thread SCARLETBOOK_DIR=... DSD2PCM_DIR=... fuzz`. No suppressions are needed. Afterwards run `rm -f build/fuzz_engine build/replay_engine
+build/leak_engine build/dsd2pcm-prelinked.o`: the prelinked object now holds the TSan-instrumented
+dsd2pcm, and `make` does not rebuild it for the default `DSD2PCM_DIR`, so later links would fail.
+
+The TSan job builds the scarletbook and dsd2pcm Rust libraries for TSan, so that the locks and
+atomics inside them are visible and a report means something (#232). `python3 -I tools/rust_tsan.py
+toolchain --dest DIR` installs the pinned nightly Rust (rust-tsan.lock; SHA-256 checked); with
+`DIR/bin` first on `PATH`, `python3 -I tools/rust_tsan.py build --dest OUT` builds both with
+`-Zsanitizer=thread -Zbuild-std` into `OUT/scarletbook` and `OUT/dsd2pcm`, which are then the
+`SCARLETBOOK_DIR` and `DSD2PCM_DIR` of `make`. The scarletbook source is the release in rust-tsan.lock
+(move it with scarletbook.lock); dsd2pcm's is the one in dsd2pcm.lock.
 
 The seeds are pysacd's hostile corpus (`tests/sacdgen.py`), DST discs built by the test
 encoder, and configured runs (`cfg-*.iso`) that each reach one of the paths above. A crashing
@@ -613,7 +629,7 @@ Every pull request runs:
 - **CodeQL** (Python, C, workflows) and **semgrep**.
 - **A check for private names**, in files and commit identities (`scripts/check-private-names.sh`).
   It fails when it cannot run, for example on an invalid name list;
-  `tests/test_check_private_names.py` tests it.
+  `tests/test_check_private_names.py` tests it. Stopgap of 3 Dec 2026: the identity check lets the agents' commit address (`<product>-agent@noreply` plus the lab's private domain, matched as a whole e-mail) pass; it is removed when the agents get a publishable bot identity, and commits carrying it must not be published to the public mirror as they are.
 - **scarletbook provenance**: every archive pinned in `scarletbook.lock` must match its digest
   and carry a valid build provenance attestation from scarletbook-rs's release workflow, for the
   pinned tag and commit (see [the scarletbook library](#the-scarletbook-library)).

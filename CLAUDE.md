@@ -81,12 +81,9 @@ A toolkit for SACD (Scarletbook) disc images. It has four parts:
 ## Checks before every PR
 
 <!-- docs-run: skip="the checks before a pull request, on a source checkout; CI runs each of them" -->
-```bash
-ruff check .
-mypy src
-make && make test-tools
-PYTHONPATH=src pytest -q tests
-```
+**Before every push run `make check`.** It runs `ruff check .`, `mypy src`, the engine build
+(warnings are errors), the CET mark check and `pytest -q tests`; `make lint` runs only ruff and
+mypy. CI's lint step calls `make lint`, so the two cannot drift.
 
 CI also runs:
 

@@ -25,7 +25,6 @@ when its own TLS client needs it, so the first download from GitHub could fail.
 
 import importlib.util
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,23 +46,6 @@ _sbtool = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_sbtool)
 make_path = _sbtool.make_path
 LIB = {"win32": "_sacdconv.dll", "darwin": "_sacdconv.dylib"}.get(sys.platform, "_sacdconv.so")
-
-
-def compiler_first_env():
-    """The environment for make: on Windows, with the C compiler's directory first on PATH.
-
-    Windows finds a program's DLLs on PATH, and the compiler's own programs (cc1.exe, as.exe) live
-    outside its bin directory, so they load the first libwinpthread-1.dll on PATH. Rust's
-    windows-gnu toolchain carries an older one in its bin directory, which lacks functions MSYS2's
-    gcc needs (clock_gettime64): with Rust's bin directory first, as CI's PATH has it, cc1.exe can't
-    start and gcc fails without a message."""
-    if sys.platform != "win32":
-        return None
-    cc = os.environ.get("CC") or "cc"     # make's default; a path, or a command with flags
-    cc = shutil.which(cc if Path(cc).is_file() else cc.split()[0])
-    if not cc:
-        return None
-    return dict(os.environ, PATH=os.pathsep.join([str(Path(cc).parent), os.environ.get("PATH", "")]))
 
 
 def fetch_env() -> dict | None:
@@ -115,7 +97,7 @@ class BuildEngine(build_py):
                 subprocess.run(["make", "-C", make_path(ROOT), f"BUILD={make_path(tmp)}",
                                 f"LIB={make_path(dest / LIB)}", f"SCARLETBOOK_DIR={sb_dir}", f"DSD2PCM_DIR={d2p_dir}",
                                 f"PYTHON={make_path(sys.executable)}",
-                                *([] if native else ["PORTABLE=1"])], check=True, env=compiler_first_env())
+                                *([] if native else ["PORTABLE=1"])], check=True)
             except FileNotFoundError:
                 sys.exit("pysacd: building from source needs `make` and a C compiler (gcc or clang; MinGW-w64 "
                          "on Windows). Install them, or use a prebuilt wheel. See docs/install/README.md.")

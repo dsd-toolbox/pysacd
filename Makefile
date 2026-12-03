@@ -320,4 +320,23 @@ clean:
 distclean: clean
 	rm -rf build
 
-.PHONY: all clean distclean test-tools fuzz fuzz-replay cancel-wakeup leak-driver check-export-list check-engine
+.PHONY: all clean distclean test-tools fuzz fuzz-replay cancel-wakeup leak-driver check-export-list check-engine check lint
+
+# make check: what a change must pass before it is pushed (CONTRIBUTING.md, AGENTS.md). Quiet when
+# green (one line per step), the full output of the step that fails, non-zero exit on any failure.
+#   make lint    ruff and mypy only (no build)
+# The project has no formatter step: `ruff format` is not adopted (ruff check, with its pinned
+# rule set, is the style gate). Heavy checks (sanitizers, Valgrind, fuzzing, oracle, soak,
+# benchmarks) stay CI jobs.
+define CHECK_STEP
+@log=$$(mktemp); printf '%-8s' '$(1)'; if ( $(2) ) >"$$log" 2>&1; then echo ok; rm -f "$$log"; else echo FAILED; cat "$$log"; rm -f "$$log"; exit 1; fi
+endef
+
+lint:
+	$(call CHECK_STEP,ruff,ruff check .)
+	$(call CHECK_STEP,mypy,mypy src)
+
+check: lint
+	$(call CHECK_STEP,build,$(MAKE) PORTABLE=1 CFLAGS="-O2 -Werror" all test-tools)
+	$(call CHECK_STEP,cet,if [ "$(UNAME_S)-$(UNAME_M)" = Linux-x86_64 ]; then python3 -I tools/check_cet.py src/pysacd/_sacdconv*.so; fi)
+	$(call CHECK_STEP,tests,PYTHONPATH=src PYSACD_TEST_MEMORY_MB=4096 pytest -q tests)

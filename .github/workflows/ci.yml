@@ -68,11 +68,9 @@ jobs:
           pip install --require-hashes -r requirements-dev.txt
           pip install --no-deps --no-build-isolation -e .
 
-      - name: ruff
-        run: ruff check .
-
-      - name: mypy
-        run: mypy src
+      # the same ruff and mypy steps `make check` runs before every push (Makefile, "make check")
+      - name: ruff and mypy (make lint)
+        run: make lint
 
       - name: Build the engine (warnings are errors)
         # PORTABLE: no -march=native, so the runner's CPU doesn't matter.
@@ -263,8 +261,8 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Rust, pinned in dsd2pcm.lock (builds the dsd2pcm library)
-        run: python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+      - name: Rust nightly, pinned in rust-tsan.lock (builds the Rust libraries for TSan)
+        run: python3 -I tools/rust_tsan.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
 
       - name: Install
         run: |
@@ -272,6 +270,13 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends libflac-dev
           pip install --require-hashes -r requirements-dev.txt
           pip install --no-deps --no-build-isolation -e .
+
+      - name: Build scarletbook and dsd2pcm with TSan (-Zsanitizer=thread -Zbuild-std, #232)
+        # So TSan sees the locks and atomics inside them: no suppressions for either library.
+        run: |
+          python3 -I tools/rust_tsan.py build --dest "$RUNNER_TEMP/rust-tsan"
+          echo "SCARLETBOOK_DIR=$RUNNER_TEMP/rust-tsan/scarletbook" >> "$GITHUB_ENV"
+          echo "DSD2PCM_DIR=$RUNNER_TEMP/rust-tsan/dsd2pcm" >> "$GITHUB_ENV"
 
       - name: Build with TSan
         run: |
@@ -287,8 +292,8 @@ jobs:
           sudo sysctl -w vm.mmap_rnd_bits=28
           export LD_PRELOAD="$(gcc -print-file-name=libtsan.so.2)"   # the runtime, not the linker script
           # Reports go to a file: pytest captures stderr, and halt_on_error exits before it can print it.
-          # Rust code in the scarletbook library isn't instrumented: tests/tsan.supp says why
-          export TSAN_OPTIONS=halt_on_error=1:second_deadlock_stack=1:log_path=$RUNNER_TEMP/tsan:suppressions=$PWD/tests/tsan.supp
+          # No suppressions: the Rust libraries are built for TSan too
+          export TSAN_OPTIONS=halt_on_error=1:second_deadlock_stack=1:log_path=$RUNNER_TEMP/tsan
           # numpy's OpenBLAS threads race in their own uninstrumented code (seen in CI); one
           # thread keeps TSan on pysacd's engine
           export OPENBLAS_NUM_THREADS=1

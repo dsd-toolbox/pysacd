@@ -50,7 +50,7 @@ def load() -> ctypes.CDLL:
         return _lib
     path = ROOT / "build" / "dstenc.so"
     if not path.exists():
-        cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("gcc")
+        cc = shutil.which(os.environ.get("CC") or "cc") or shutil.which("gcc")
         if not cc:
             raise EncoderUnavailable("build/dstenc.so not built (make test-tools) and no C compiler")
         # Windows keeps a loaded DLL locked until exit: leave it for the OS rather than fail the cleanup
@@ -59,7 +59,8 @@ def load() -> ctypes.CDLL:
         r = subprocess.run([cc, "-O2", "-fPIC", "-shared", "-std=gnu17", "-o", str(path), str(_SRC), "-lm"],
                            capture_output=True, text=True, check=False, env=build_env())
         if r.returncode:
-            raise EncoderUnavailable(f"cannot compile {_SRC}: {r.stderr[-500:]}")
+            raise EncoderUnavailable(f"cannot compile {_SRC} with {cc} (exit {r.returncode}): "
+                                     f"{(r.stderr or r.stdout)[-500:] or 'no output from the compiler'}")
     lib = ctypes.CDLL(str(path))
     p8, p32 = np.ctypeslib.ndpointer(np.uint8, flags="C"), np.ctypeslib.ndpointer(np.int32, flags="C")
     lib.dstenc_sdm.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint32, p8]

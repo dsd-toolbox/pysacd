@@ -12,3 +12,4 @@ SANITIZER_VARS = ("LD_PRELOAD", "ASAN_OPTIONS", "UBSAN_OPTIONS", "TSAN_OPTIONS",
 
 def build_env(environ=None) -> dict[str, str]:
     return {k: v for k, v in (os.environ if environ is None else environ).items() if k not in SANITIZER_VARS}
+
