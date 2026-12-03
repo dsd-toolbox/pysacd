@@ -10,10 +10,24 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ## [Unreleased]
 
+### Added
+
+- A heap-flat memory gate in the test suite (`tests/test_heap_flat.py`) and in the
+  [release test plan](docs/release-test-plan.md#heap-flat-memory-gate): an exact counting `malloc`
+  shim reads the live bytes after each of 100 conversions in one process, over six cases, and three
+  controls that leak on purpose (4096, 256 and 100 bytes per conversion) must fail it.
+
 ### Fixed
 
-- The Makefile quotes the Python interpreter in its recipes, so a build whose Python path contains a
-  space (for example `C:\Program Files`) no longer fails (#229).
+- The Makefile quotes `$(PYTHON)`, so building with an interpreter under a path that contains a space
+  works (#229).
+- Seven of the `PINS` in `tools/lock_dev.py` were behind the lock files that Dependabot had bumped
+  (pytest, pluggy, tomli, ruff, mypy, ast-serialize, mypy-extensions), so running the script would have
+  downgraded them. `PINS` now match, and a test fails when they diverge from the lock files or from
+  `pyproject.toml`'s `dev` extra.
+- The engine caps the worker count at 256 (`-j`, `--threads`), with a warning when it lowers a larger
+  value: `-j 100000` asked for about 65 GB for the batch pool and failed with "out of memory", and memory now
+  has a stated bound per worker (see [converting](docs/converting.md)).
 
 ## [0.6.0] - 2026-11-25
 
