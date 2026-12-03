@@ -148,6 +148,7 @@ def main() -> int:
     check = "--check" in sys.argv[1:]
     listed = {name for _, docs in GROUPS for name, _ in docs}
     present = {p.relative_to(DOCS).as_posix() for p in DOCS.rglob("*.md")} - {"README.md"}
+    present = {n for n in present if not n.startswith("internal/")}  # working notes of the maintainers: not user documentation
     collected = {n for n in present - listed if n.split("/")[0] in COLLECTIONS}
     problems = [f"docs/{n} is not in tools/docs_index.py GROUPS" for n in sorted(present - listed - collected)]
     for n in sorted(collected):
