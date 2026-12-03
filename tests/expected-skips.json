@@ -119,6 +119,7 @@
     "optional": true,
     "jobs": [
       "tests",
+      "asan",
       "tsan"
     ],
     "tests": [
