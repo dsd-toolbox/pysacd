@@ -1,0 +1,12 @@
+# ThreadSanitizer suppressions for CI's TSan job (#31).
+#
+# The scarletbook and dsd2pcm libraries are built for TSan and have no
+# suppressions. One entry remains, for CPython's uninstrumented fork path:
+# subprocess.run() calls do_fork_exec (_posixsubprocess), which frees memory in
+# the child after vfork. Python's worker threads are detached and their native
+# thread-local destructors (the scarletbook_ffi last-error CString) run after
+# the thread's exit is signalled to Python, so TSan sees no ordering between
+# that destructor's read and the free in do_fork_exec, although the thread has
+# been joined from Python's side. The match is the function name in
+# _posixsubprocess only; pysacd's C code and both Rust libraries stay checked.
+race:do_fork_exec
