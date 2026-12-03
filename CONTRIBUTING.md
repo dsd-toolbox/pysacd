@@ -23,11 +23,11 @@ Blu-ray player running SACD Ripper or AutoScript are especially useful (#10).
 
    <!-- docs-run: skip="the checks before a pull request, on a source checkout; CI runs each of them" -->
    ```sh
-   ruff check .
-   mypy src
-   make && make test-tools
-   PYTHONPATH=src pytest -q tests
+   make check
    ```
+
+   It runs `ruff check .`, `mypy src`, the engine build with warnings as errors, and
+   `pytest -q tests`, and prints one line per step (the full output of a failing one).
 
    CI also runs the tests under ASan, UBSan and TSan, compares the output with a
    `sacd_extract` built from source, and runs CodeQL, semgrep and the fuzzers. See
