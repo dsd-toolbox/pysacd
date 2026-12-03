@@ -60,6 +60,12 @@ if git rev-parse --verify -q HEAD >/dev/null; then
         range="${BASE_SHA}..HEAD"
     fi
     log=$(git log --format='%h %an <%ae> %cn <%ce>' "$range") || fail "git log exited $?"
+    # Stopgap of 3 Dec 2026, to be removed when the agents get a publishable bot identity:
+    # an author or committer e-mail that is exactly <product>-agent@noreply.home.arpa is not a
+    # private detail here. Only the whole <address> is dropped (case-sensitive); the same
+    # domain anywhere else (files, names, other addresses) still fails. Commits carrying it
+    # must not be published to the public mirror as they are.
+    log=$(printf '%s\n' "$log" | sed -E 's/<[a-z0-9]+(-[a-z0-9]+)*-agent@noreply\.home\.arpa>//g') || fail "sed exited $?"
     rc=0
     printf '%s\n' "$log" | grep -iE -e "$pattern" || rc=$?
     case $rc in
