@@ -438,8 +438,11 @@ Rows:
 | DST 5.1 to DSF, 1 thread, track 1 | `taskset -c 0 pysacd-extract -m -s --threads 1 -t 1 -i DISC2.iso` |
 | DST stereo to DSF, 1 thread, an E-core | the first row on an E-core of the same machine |
 
-Record peak memory with each row (`/usr/bin/time -f '%e s %M KB'`): users run pysacd on small NAS
-CPUs, so memory and one slow core matter more than the fastest machine.
+Record peak memory with each row: users run pysacd on small NAS CPUs, so memory and one slow core
+matter more than the fastest machine. `tools/bench_release.py` runs these rows (and a plain-DSD and
+a FLAC row) with alternating trees, records wall time and peak RSS per run, picks the E-core row's
+core itself and applies the threshold below (exit 2 on a FAIL); see
+[development](development.md#release-timings).
 
 **Threshold.** A row slower than PREVIOUS with ranges that don't overlap is reported in the
 changelog with its cause. A row over 5 % slower, or peak memory over 10 % higher, blocks the tag
