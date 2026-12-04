@@ -119,6 +119,7 @@
     "optional": true,
     "jobs": [
       "tests",
+      "asan",
       "tsan"
     ],
     "tests": [
@@ -157,6 +158,18 @@
     ],
     "tests": [
       "tests.test_jobs_cap.JobsCap.test_a_huge_worker_count_is_capped"
+    ]
+  },
+  {
+    "why": "A Windows-only check of the PATH order for the DLL search; it runs in the Windows job.",
+    "reason": "the DLL search is Windows'",
+    "jobs": [
+      "tests",
+      "asan",
+      "tsan"
+    ],
+    "tests": [
+      "tests.test_path_order.PathOrder.test_compiler_is_ahead_of_any_other_libwinpthread"
     ]
   }
 ]
