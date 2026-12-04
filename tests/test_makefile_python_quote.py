@@ -27,7 +27,7 @@ class MakefilePythonQuote(unittest.TestCase):
         for target in ("build/scarletbook/.pysacd-scarletbook", "build/dsd2pcm/.pysacd-dsd2pcm"):
             out = subprocess.run(
                 ["make", "-n", "-B", f"PYTHON={SPACED}", target],
-                cwd=ROOT, capture_output=True, text=True,
+                cwd=ROOT, capture_output=True, text=True, check=False,
             )
             self.assertIn(f'"{SPACED}" tools/', out.stdout, out.stdout + out.stderr)
 
