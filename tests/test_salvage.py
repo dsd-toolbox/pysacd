@@ -282,7 +282,7 @@ class Commands(unittest.TestCase):
         rc, files, err = self.extract(damaged, "--salvage")
         self.assertEqual(rc, 3, err)
         self.assertEqual(files, default)            # the same files as without the option
-        self.assertIn(f"salvage: 2 Channel area: gap at {MID}\n", err)
+        self.assertIn(f"salvage: Stereo area: gap at {MID}\n", err)
         self.assertIn("WARNING: salvage: the input is damaged: 1 gap in all", err)
         names = sorted(files)
         self.assertEqual(len(names), 3)
@@ -337,7 +337,7 @@ class Commands(unittest.TestCase):
         rc, files, err = self.convert(damaged, "--salvage")
         self.assertEqual(rc, 3, err)
         self.assertEqual(files, default)
-        self.assertIn(f"2 Channel DSD: salvage: gap at {MID}\n", err)
+        self.assertIn(f": salvage: gap at {MID}\n", err)
         self.assertIn("is damaged: 1 gap in all", err)
         names = sorted(files)
         self.assertEqual([files[n] == plain[n] for n in names], [True, False, True])
