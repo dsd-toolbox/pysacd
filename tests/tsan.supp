@@ -11,3 +11,13 @@
 # and both Rust libraries stay checked except for races whose other side is
 # do_fork_exec.
 race:^do_fork_exec$
+
+# Second entry: glibc's thread teardown. detach_thread (a Python worker
+# thread) frees a finished thread's TLS block with _dl_deallocate_tls while the
+# finished rayon thread's Rust thread-local destructor list (scarletbook_ffi,
+# created from sb_pool_new) was last written by that thread. glibc hands the
+# block back through its own stack cache with no synchronisation TSan can see,
+# so the report ("data race in free", rtld-malloc.h) is a false positive of
+# uninstrumented libc internals. Anchored to the libc function; both Rust
+# libraries and pysacd's C code stay checked for every other race.
+race:_dl_deallocate_tls
