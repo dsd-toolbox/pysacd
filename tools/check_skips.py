@@ -9,7 +9,10 @@ job. So every skip a CI job may have is listed in tests/expected-skips.json, wit
 reason as pytest reports it, and why it's legitimate there. This fails on a new skip, on a skip
 that has stopped (remove it from the list), on a changed reason, and on a report with no tests.
 An entry with "optional": true is for a test that runs or skips depending on the runner's
-hardware (CET shadow stacks): it may skip, with that reason, or run.
+hardware (CET shadow stacks): it may skip, with that reason, or run. A test may have several
+optional entries for one job, when the job runs in more than one place (the lab's container and
+GitHub's runner build the TSan engine with different compilers): it may then skip with any of
+their reasons.
 pytest writes the report when PYSACD_TEST_REPORT names a file (tests/conftest.py).
 """
 
@@ -29,24 +32,34 @@ def read_report(path: str | Path) -> tuple[int, dict[str, str]]:
     return report["tests"], report["skips"]
 
 
-def expected_for(job: str, expected: list[dict], optional: bool = False) -> dict[str, str]:
-    """{test: reason} of the entries that apply to a job: the required ones, or the optional ones."""
-    return {t: e["reason"] for e in expected if job in e["jobs"] and bool(e.get("optional")) == optional
-            for t in e["tests"]}
+def expected_for(job: str, expected: list[dict]) -> dict[str, str]:
+    """{test: reason} of the required entries that apply to a job."""
+    return {t: e["reason"] for e in expected if job in e["jobs"] and not e.get("optional") for t in e["tests"]}
+
+
+def optional_for(job: str, expected: list[dict]) -> dict[str, list[str]]:
+    """{test: reasons} of the optional entries that apply to a job, in the order of the list."""
+    out: dict[str, list[str]] = {}
+    for e in expected:
+        if job in e["jobs"] and e.get("optional"):
+            for t in e["tests"]:
+                out.setdefault(t, []).append(e["reason"])
+    return out
 
 
 def problems(tests: int, skips: dict[str, str], want: dict[str, str],
-             may: dict[str, str] | None = None) -> list[str]:
-    """want: skips that must happen; may: skips that may happen (optional entries)."""
+             may: dict[str, list[str]] | None = None) -> list[str]:
+    """want: skips that must happen; may: skips that may happen (optional entries), each with the
+    reasons it may have."""
     may = may or {}
     out = []
     if not tests:
         out.append("the report holds no tests")
     out += [f"unexpected skip: {t}: {skips[t]}" for t in sorted(skips.keys() - want.keys() - may.keys())]
     out += [f"no longer skips (remove it from {EXPECTED.name}): {t}" for t in sorted(want.keys() - skips.keys())]
-    want = {**may, **want}
-    out += [f"skip reason changed: {t}: expected {want[t]!r}, got {skips[t]!r}"
-            for t in sorted(skips.keys() & want.keys()) if skips[t] != want[t]]
+    allowed = {**may, **{t: [r] for t, r in want.items()}}
+    out += [f"skip reason changed: {t}: expected {' or '.join(map(repr, allowed[t]))}, got {skips[t]!r}"
+            for t in sorted(skips.keys() & allowed.keys()) if skips[t] not in allowed[t]]
     return out
 
 
@@ -60,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"unknown job {args.job!r}: not in {EXPECTED.name}", file=sys.stderr)
         return 2
     tests, skips = read_report(args.report)
-    bad = problems(tests, skips, expected_for(args.job, expected), expected_for(args.job, expected, optional=True))
+    bad = problems(tests, skips, expected_for(args.job, expected), optional_for(args.job, expected))
     for line in bad:
         print(f"::error::{line}")
     print(f"{args.job}: {tests} tests, {len(skips)} skipped, {len(bad)} problem(s)")

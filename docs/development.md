@@ -596,6 +596,8 @@ Every pull request runs:
 - **Only the expected skips:** the test jobs fail unless exactly the tests listed for them in
   `tests/expected-skips.json` skip, for the reason given there (`tools/check_skips.py`). A new skip,
   a stopped skip and a changed reason all fail. To add one, say why it's legitimate there.
+  An entry marked `optional` may skip or run, for a test that depends on the runner's hardware;
+  a test with several optional entries for one job may skip for any of their reasons.
   The job names are `tests`, `asan`, `tsan` and `oracle`; the portability and fuzz workflows aren't
   checked.
 - **A memory limit:** the `tests` job runs with `PYSACD_TEST_MEMORY_MB=4096`, which caps the test

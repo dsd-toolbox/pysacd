@@ -92,7 +92,7 @@
     ]
   },
   {
-    "why": "SHSTK-enforced runs need a CPU with CET shadow stacks and a kernel with user shadow stacks; GitHub's runners vary. Where they have them, the test runs. The TSan build is SHSTK-marked too, so on a runner without them it skips here.",
+    "why": "SHSTK-enforced runs need a CPU with CET shadow stacks and a kernel with user shadow stacks; GitHub's runners vary. Where they have them, the test runs. GitHub's TSan build is SHSTK-marked too, so on a runner without them it skips here.",
     "reason": "user-space shadow stacks not available here (CPU, kernel or glibc)",
     "optional": true,
     "jobs": [
@@ -104,10 +104,21 @@
     ]
   },
   {
-    "why": "The ASan job builds with HARDEN=0 (no -fcf-protection) on Fedora, whose compiler does not mark objects for shadow stacks by default, so the engine carries no SHSTK mark to enforce. The TSan job also builds with HARDEN=0 but on the runner's Ubuntu compiler, which marks by default, so its engine is marked.",
+    "why": "The ASan job builds with HARDEN=0 (no -fcf-protection) on Fedora, whose compiler does not mark objects for shadow stacks by default, so the engine carries no SHSTK mark to enforce.",
     "reason": "the engine has no SHSTK mark: a HARDEN=0 sanitizer build (no -fcf-protection)",
     "jobs": [
       "asan"
+    ],
+    "tests": [
+      "tests.test_pcm_dsd2pcm.ShadowStacks.test_golden_with_shadow_stacks_on"
+    ]
+  },
+  {
+    "why": "The TSan job also builds with HARDEN=0, in two places. In the Fedora container the compiler does not mark objects for shadow stacks by default, so the engine carries no SHSTK mark and the test skips for this reason. On GitHub's Ubuntu runner the compiler marks by default, so the engine is marked and the test runs, or skips for the hardware reason above. Optional because one job name covers both places.",
+    "reason": "the engine has no SHSTK mark: a HARDEN=0 sanitizer build (no -fcf-protection)",
+    "optional": true,
+    "jobs": [
+      "tsan"
     ],
     "tests": [
       "tests.test_pcm_dsd2pcm.ShadowStacks.test_golden_with_shadow_stacks_on"

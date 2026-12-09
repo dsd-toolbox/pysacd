@@ -15,7 +15,8 @@ behaviour, and a patch version only adds or fixes. Each release on
 - CI's TSan job builds the scarletbook and dsd2pcm Rust libraries for ThreadSanitizer
   (`tools/rust_tsan.py`, pinned nightly in `rust-tsan.lock`, `-Zsanitizer=thread -Zbuild-std`) and
   no longer suppresses reports inside them, so a report from the job means something (#232). The
-  one suppression left, `tests/tsan.supp`, is CPython's uninstrumented `do_fork_exec` (#31).
+  two suppressions left, in `tests/tsan.supp`, are for uninstrumented code outside them: CPython's
+  `do_fork_exec` and glibc's `_dl_deallocate_tls` (thread teardown) (#31).
 - A heap-flat memory gate in the test suite (`tests/test_heap_flat.py`) and in the
   [release test plan](docs/release-test-plan.md#heap-flat-memory-gate): an exact counting `malloc`
   shim reads the live bytes after each of 100 conversions in one process, over six cases, and three
