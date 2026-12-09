@@ -34,6 +34,7 @@ F176K, FILLER, COPY, SPECULATIVE, SOURCE, LOG, CHECK_FRAME, DATA_OFFSET = 1, 2, 
 CANCEL_LOG, CANCEL_THREAD, CANCEL_BEFORE = 1 << 6, 2 << 6, 3 << 6
 EMPTY, FORMAT, RATE, CHANNELS, TOC, FILTER = 1, 2, 4, 8, 16, 32
 PCM_PYSACD, PCM_WIDE = 64, 128      # in the MISUSE byte: the PCM settings (not misuse)
+SALVAGE, FLAKY = 32, 64             # in the FLAC byte: salvage mode, a source with unreadable sectors
 
 
 def config(outs: int = 0, flags: int = 0, threads: int = 2, cancel: int = 0, flac: int = 0, lead: int = 0,
@@ -89,6 +90,9 @@ def configured(valid: bytes) -> dict[str, bytes]:
         "cfg-filler-refused": config(ALL | CHAIN, start=120, length=200, split=50, threads=3) + long,
         "cfg-filler-allowed": config(ALL | CHAIN, flags=FILLER, start=120, length=200, split=50, threads=3) + long,
         "cfg-filler-tail": config(ALL, flags=FILLER, start=40, length=200, threads=3) + long,
+        "cfg-salvage-tail": config(ALL | CHAIN, flac=SALVAGE, start=120, length=200, split=50, threads=3) + long,
+        "cfg-salvage-source": config(DST | WAV | DSF, flags=SOURCE | LOG, flac=SALVAGE | FLAKY, length=100) + long,
+        "cfg-salvage-source-valid": config(DFF | FLAC_OUT, flags=SOURCE, flac=SALVAGE | FLAKY | 3, length=10) + valid,
         "cfg-speculative": config(DFF | WAV | DSF, flags=SPECULATIVE | LOG, gap=0, start=50, length=40) + long,
         "cfg-speculative-source": config(DST | WAV, flags=SPECULATIVE | SOURCE | LOG, gap=0, start=50,
                                          length=40) + long,

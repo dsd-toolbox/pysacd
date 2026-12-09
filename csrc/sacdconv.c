@@ -100,7 +100,8 @@ enum { OUT_DSF = 0, OUT_FLAC = 1, OUT_WAV = 2, OUT_DFF_DSD = 3, OUT_DFF_DST = 4,
      filled, as sacd_extract does, as long as the run has more audio than silence; a run that
      would be mostly silence stops, so an image of holes can't turn into gigabytes of it.
      Frames that don't decode (written as 0x55) count as silence here. sc_area_t.allow_filler
-     lifts this bound for a run (rescuing a damaged rip), never the frame bound.
+     lifts this bound for a run (rescuing a damaged rip), never the frame bound; so does
+     sc_area_t.salvage.
    The frame bound is per format: a caller that asks for every format in one run can write
    OUT_FORMATS times as much. pysacd's tools ask for at most two. */
 #define MAX_FRAMES_PER_SECTOR 7
@@ -145,6 +146,7 @@ typedef struct engine {
     _Atomic int     failed;
     _Atomic uint64_t pcm_clipped;               /* PCM samples clamped to 24 bits in need_lo..need_hi */
     uint64_t        silence_written, audio_written;    /* frames, over all outputs (writer) */
+    sc_gap_t        gap_last;                   /* the gap being extended (reader) */
     struct engine  *next_running;               /* the running engines' list (cancel_mu) */
 } engine_t;
 
@@ -228,6 +230,23 @@ static int range_wanted(engine_t *e, uint32_t lo, uint32_t hi)
 }
 
 /* ------------------------------------------------------------ reader */
+
+/* The gap report: frame tc, which an output wants, is lost for reason (SC_GAP_*). Frames arrive
+   in order, so a frame next to the last gap, lost for the same reason, extends it. Gaps past
+   the caller's gaps_cap are counted, not stored: nothing here allocates. Reader thread only. */
+static void note_gap(engine_t *e, uint32_t tc, int reason)
+{
+    sc_area_t *a = e->a;
+    sc_gap_t *g = &e->gap_last;
+    if (g->count && g->reason == reason && g->first + g->count == tc) {
+        g->count++;
+    } else {
+        *g = (sc_gap_t){.first = tc, .count = 1, .reason = reason};
+        a->gaps_count++;
+    }
+    if (a->gaps && a->gaps_count <= a->gaps_cap)
+        a->gaps[a->gaps_count - 1] = *g;
+}
 
 typedef struct {
     uint32_t tc;
@@ -402,9 +421,12 @@ static int fill_until(reader_t *r, uint32_t tc)
         sc_log(r->e->a, SC_WARNING, "frames %s-%s (%u) not found on the disc; filled with silence",
                tc_str(r->next_tc, a), tc_str(tc - 1, b), tc - r->next_tc);
     }
-    for (; r->next_tc < tc; r->next_tc++)
+    for (; r->next_tc < tc; r->next_tc++) {
+        if (range_wanted(r->e, r->next_tc, r->next_tc + 1))
+            note_gap(r->e, r->next_tc, SC_GAP_MISSING);
         if (stage_frame(r, r->next_tc, NULL, 0, 0, 1, NULL, 0) < 0)
             return -1;
+    }
     return 0;
 }
 
@@ -427,6 +449,35 @@ typedef struct {
     uint8_t   *scratch;         /* READ_SECTORS sectors */
 } sb_source_t;
 
+/* Salvage mode: the source could not read sectors lsn .. lsn + n. Read them one by one; a sector
+   that still fails reads as zeros, which scarletbook then reports as frames not found. The work
+   is bounded: after SALVAGE_TRIES failures in a row the rest of this read is taken as
+   unreadable without asking again, so a source that is gone costs SALVAGE_TRIES + 1 calls per
+   READ_SECTORS sectors, not one per sector. */
+#define SALVAGE_TRIES 32
+
+static void salvage_read(sc_area_t *a, uint32_t lsn, uint32_t n, uint8_t *buf)
+{
+    uint32_t bad = 0, row = 0, first = 0, last = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint8_t *p = buf + (size_t)i * LSN_SIZE;
+        if (row < SALVAGE_TRIES && !cancelled(a) && a->read_fn(a->read_ctx, lsn + i, 1, p) == 0) {
+            row = 0;
+            continue;
+        }
+        row++;
+        memset(p, 0, LSN_SIZE);
+        if (bad++ == 0)
+            first = lsn + i;
+        last = lsn + i;
+    }
+    a->error[0] = 0;            /* the source's message for a read that is no longer a failure */
+    a->unreadable_sectors += bad;
+    if (bad)
+        sc_log(a, SC_WARNING, "salvage: %u unreadable sector%s between LSN %u and %u read as zeros",
+               bad, bad == 1 ? "" : "s", first, last);
+}
+
 static int64_t sb_read_at(void *user, uint64_t offset, uint8_t *buf, size_t len)
 {
     sb_source_t *src = user;
@@ -444,8 +495,11 @@ static int64_t sb_read_at(void *user, uint64_t offset, uint8_t *buf, size_t len)
         uint64_t n = (skip + (len - done) + LSN_SIZE - 1) / LSN_SIZE;
         if (n > READ_SECTORS)
             n = READ_SECTORS;
-        if (a->read_fn(a->read_ctx, (uint32_t)lsn, (uint32_t)n, src->scratch) != 0)
-            return -1;
+        if (a->read_fn(a->read_ctx, (uint32_t)lsn, (uint32_t)n, src->scratch) != 0) {
+            if (!a->salvage || cancelled(a))
+                return -1;
+            salvage_read(a, (uint32_t)lsn, (uint32_t)n, src->scratch);
+        }
         size_t k = (size_t)n * LSN_SIZE - skip;
         if (k > len - done)
             k = len - done;
@@ -703,8 +757,10 @@ static void *sb_reader_main(void *arg)
                 char t[16];
                 sc_log(a, SC_WARNING, "DST frame at %s (frame %u) could not be decoded (rule %u); filled with 0x55",
                        tc_str(number, t), number, fi.dst_rule);
+                note_gap(e, number, SC_GAP_UNDECODABLE);
             }
             if (missing && range_wanted(e, number, number + 1)) {
+                note_gap(e, number, SC_GAP_MISSING);
                 if (a->missing_count++ == 0)
                     a->missing_first = number;
                 a->missing_last = number;
@@ -1429,10 +1485,11 @@ static int writer_run(engine_t *e)
             if (write_output(e, &e->outs[i], &st[i], b) < 0) {
                 set_error(e, "%s", e->outs[i].error);
                 rc = -1;
-            } else if (!e->a->allow_filler && e->silence_written > e->audio_written + SILENCE_FLOOR) {
+            } else if (!e->a->allow_filler && !e->a->salvage &&
+                       e->silence_written > e->audio_written + SILENCE_FLOOR) {
                 set_error(e, "the image lacks most of the audio its TOC describes: %llu frames written as "
                           "silence or filler against %llu with audio, more than the %u frames allowed beyond "
-                          "the audio; refusing to write more (--allow-silence writes them anyway)",
+                          "the audio; refusing to write more (--salvage or --allow-silence writes them anyway)",
                           (unsigned long long)e->silence_written, (unsigned long long)e->audio_written,
                           (unsigned)SILENCE_FLOOR);
                 rc = -1;
@@ -1475,7 +1532,7 @@ static int writer_run(engine_t *e)
  * _load() refuses a library whose version, struct sizes or field offsets differ from its
  * ctypes mirrors. Bump SACDCONV_ABI whenever a struct or an exported signature changes.
  */
-#define SACDCONV_ABI 9     /* 2: scarletbook (toc_lsn, image_sectors, sb_cancel; sacdconv_cancel);
+#define SACDCONV_ABI 10    /* 2: scarletbook (toc_lsn, image_sectors, sb_cancel; sacdconv_cancel);
                               3: provisional range starts (exact, provisional, refuted_from);
                               4: the old engine's scan range and ISO sector count removed;
                               5: missing frames and the #93 silence check;
@@ -1483,7 +1540,9 @@ static int writer_run(engine_t *e)
                                  removed: #114);
                               7: allow_filler;
                               8: pcm_filter, pcm_cutoff (dsd2pcm 0.2);
-                              9: pcm_clipped */
+                              9: pcm_clipped;
+                              10: salvage and the gap report (gaps, gaps_cap, gaps_count,
+                                  unreadable_sectors) */
 
 #define OFF(T, f) (uint32_t)offsetof(T, f)
 static const uint32_t area_layout[] = {
@@ -1500,7 +1559,8 @@ static const uint32_t area_layout[] = {
     OFF(sc_area_t, seek_min_gap), OFF(sc_area_t, check_frame), OFF(sc_area_t, check_silent),
     OFF(sc_area_t, missing_count), OFF(sc_area_t, missing_first), OFF(sc_area_t, missing_last),
     OFF(sc_area_t, allow_filler), OFF(sc_area_t, pcm_filter), OFF(sc_area_t, pcm_cutoff),
-    OFF(sc_area_t, pcm_clipped),
+    OFF(sc_area_t, pcm_clipped), OFF(sc_area_t, salvage), OFF(sc_area_t, gaps), OFF(sc_area_t, gaps_cap),
+    OFF(sc_area_t, gaps_count), OFF(sc_area_t, unreadable_sectors),
 };
 static const uint32_t output_layout[] = {
     sizeof(sc_output_t),
@@ -1513,6 +1573,9 @@ static const uint32_t output_layout[] = {
     OFF(sc_output_t, dst_count), OFF(sc_output_t, samples), OFF(sc_output_t, data_bytes),
     OFF(sc_output_t, error),
 };
+static const uint32_t gap_layout[] = {
+    sizeof(sc_gap_t), OFF(sc_gap_t, first), OFF(sc_gap_t, count), OFF(sc_gap_t, reason),
+};
 #undef OFF
 
 int sacdconv_abi(void)
@@ -1520,12 +1583,13 @@ int sacdconv_abi(void)
     return SACDCONV_ABI;
 }
 
-/* which 0: sc_area_t, 1: sc_output_t. Writes up to cap entries (size, then each field's
+/* which 0: sc_area_t, 1: sc_output_t, 2: sc_gap_t. Writes up to cap entries (size, then each field's
  * offset in declaration order) and returns how many there are. */
 int sacdconv_layout(int which, uint32_t *out, int cap)
 {
-    const uint32_t *t = which ? output_layout : area_layout;
-    int n = which ? (int)(sizeof output_layout / sizeof *output_layout)
+    const uint32_t *t = which == 2 ? gap_layout : which ? output_layout : area_layout;
+    int n = which == 2 ? (int)(sizeof gap_layout / sizeof *gap_layout)
+          : which ? (int)(sizeof output_layout / sizeof *output_layout)
                   : (int)(sizeof area_layout / sizeof *area_layout);
     for (int i = 0; i < n && i < cap; i++)
         out[i] = t[i];
@@ -1693,6 +1757,8 @@ int sacdconv_area_run(sc_area_t *a, sc_output_t *outs, int nouts)
     a->check_silent = -1;
     a->missing_count = 0;
     a->missing_first = a->missing_last = UINT32_MAX;
+    a->gaps_count = 0;
+    a->unreadable_sectors = 0;
     if (a->read_fn && (a->sector_size != LSN_SIZE || a->data_offset != 0)) {
         snprintf(a->error, sizeof(a->error), "a sector source must deliver plain 2048-byte sectors");
         return -1;

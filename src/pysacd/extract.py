@@ -25,7 +25,7 @@ from pathlib import Path
 from . import __version__, _native, remote, safeio, safetext, sbcompat, sbwriter
 from . import log as pslog
 from .rootcheck import warn_root
-from .toc import START_OF_MASTER_TOC, Area, Disc, SACDError, SACDImage, track_range
+from .toc import START_OF_MASTER_TOC, Area, Disc, SACDError, SACDImage, area_frame_capacity, track_range
 
 FRAME_BYTES = 4704
 DSF_BLOCK = 4096
@@ -82,6 +82,8 @@ class Opts:
     threads: int = 0
     exact: bool = False                 # --exact: no provisional range starts (#85)
     allow_silence: bool = False         # --allow-silence: no limit on silence for missing audio
+    salvage: bool = False               # --salvage: convert what a damaged image still holds
+    damaged: int = 0                    # --salvage: gaps in the files written, and tracks left out
     refused: int = 0                    # files scarletbook couldn't lay out (#94)
     musicbrainz: bool = False
     mb_release: str | None = None
@@ -151,6 +153,11 @@ def parse_args(argv: list[str]) -> Opts:
     x.add_argument("--allow-silence", action="store_true",
                    help="write the tracks even when most of their audio is missing from the image or doesn't "
                         "decode, as silence, like sacd_extract (default: such a run stops)")
+    x.add_argument("--salvage", action="store_true",
+                   help="salvage mode: attempts to get all audio data from corrupted files. Audio the image "
+                        "lacks or that doesn't decode is written as silence of the same length, each gap is "
+                        f"reported on stderr, and the exit status is {_native.EXIT_SALVAGED} when anything was "
+                        "lost (default: a badly damaged image is refused)")
     x.add_argument("--exact", action="store_true",
                    help="for a track far into an area, read the area up to it instead of starting "
                         "provisionally (exact on a well-formed disc; slower from a network share)")
@@ -186,7 +193,8 @@ def parse_args(argv: list[str]) -> Opts:
              output_dir=_dirarg(a.output_dir), output_dir_conc=_dirarg(a.output_dir_conc),
              pcm=a.pcm, pcm_rate=a.pcm_rate, gain_db=a.gain_db, pcm_filter=a.pcm_filter,
              pcm_cutoff=a.pcm_cutoff, flac_level=a.flac_level,
-             threads=a.threads, exact=a.exact, allow_silence=a.allow_silence, musicbrainz=a.musicbrainz, mb_release=a.mb_release,
+             threads=a.threads, exact=a.exact, allow_silence=a.allow_silence, salvage=a.salvage,
+             musicbrainz=a.musicbrainz, mb_release=a.mb_release,
              mb_contact=a.mb_contact, submit_isrcs=a.submit_isrcs, cover=a.cover, templates=a.templates, overwrite=a.overwrite, config=a.config,
              use_cfg=not a.no_cfg, disc=_parse_disc(ap, a.disc), log_file=a.log_file, log_level=a.log_level)
     try:       # before anything runs: the filter, cutoff and rate go together (checked without
@@ -1159,6 +1167,11 @@ def _run(img: SACDImage, disc: Disc, o: Opts) -> int:
             rc |= 1     # nothing was written: a script must not take this for a finished extraction
     if o.refused:
         rc = 255        # as when the engine refuses a run
+    if o.damaged:
+        print(f"WARNING: salvage: the input is damaged: {o.damaged} gap{'s' if o.damaged != 1 else ''} in "
+              "all (listed above); the files written hold silence or filler there", file=sys.stderr)
+        if rc == 0:
+            rc = _native.EXIT_SALVAGED      # converted, with damage
     say("\nProgram terminates!\n")      # with sacd_extract's final empty line
     return rc
 
@@ -1182,6 +1195,11 @@ def _execute(img, disc, area, jobs: list[Job], o: Opts, iso_path) -> int:
         print(f"WARNING: replacing {len(replaced)} existing file{'s' if len(replaced) != 1 else ''} of a different "
               f"size ({safetext.for_terminal(replaced[0].name)}{', ...' if len(replaced) > 1 else ''}): if this "
               "is another disc with the same names, give it its own output folder", file=sys.stderr)
+    if o.salvage and area is not None:
+        jobs = _salvageable(img, area, jobs, o)
+        specs = [j.spec for j in jobs]
+        if not jobs and not iso_path:
+            return 0
     try:
         assert o.input is not None
         log.info("%s area: %d output(s)%s", area.kind if area else "no", len(jobs),
@@ -1192,7 +1210,7 @@ def _execute(img, disc, area, jobs: list[Job], o: Opts, iso_path) -> int:
         run = _native.run_area(img, o.input, area, specs, o.pcm_rate, o.gain_db, o.threads,
                                iso_out=iso_tmp, progress=_progress, exact=o.exact,
                                allow_silence=o.allow_silence, pcm_filter=o.pcm_filter,
-                               pcm_cutoff=o.pcm_cutoff)
+                               pcm_cutoff=o.pcm_cutoff, salvage=o.salvage)
         if iso_tmp:
             # inside the try: a copy that can't be moved into place is removed too (#217)
             os.replace(iso_tmp, iso_path)
@@ -1208,6 +1226,24 @@ def _execute(img, disc, area, jobs: list[Job], o: Opts, iso_path) -> int:
         for s in specs:     # what wasn't moved into place yet (#217)
             Path(s.path).unlink(missing_ok=True)
         raise
+
+
+def _salvageable(img, area: Area, jobs: list[Job], o: Opts) -> list[Job]:
+    """Salvage mode: the jobs whose frames the image can hold at all. A file cut far short lacks
+    the sectors of its later tracks, and a run that asks for more frames than the image's
+    sectors could hold is refused whole (the frame bound, which salvage never lifts): such
+    tracks are left out and reported, and the others are converted."""
+    capacity = area_frame_capacity(area, img.total_sectors)
+    keep = [j for j in jobs if j.spec.tc_end <= capacity]
+    for j in jobs:
+        if j.spec.tc_end > capacity:
+            o.damaged += 1
+            log.warning("salvage: %s not written: frames %d-%d, the image holds at most %d", j.kind,
+                        j.spec.tc_start, j.spec.tc_end, capacity)
+            print(f"salvage: {safetext.for_terminal(j.final.name)} not written: its audio (frames "
+                  f"{j.spec.tc_start}-{j.spec.tc_end - 1}) lies past what the image holds (at most {capacity} "
+                  "frames)", file=sys.stderr)
+    return keep
 
 
 def _finish(img, disc, area, jobs: list[Job], o: Opts, run: _native.RunInfo, iso_path, started: float) -> int:
@@ -1235,6 +1271,21 @@ def _finish(img, disc, area, jobs: list[Job], o: Opts, run: _native.RunInfo, iso
         print(f"WARNING: the start of the selected tracks was found provisionally, and on this image that turned "
               f"out wrong: frames before {run.refuted_from} may differ from an exact read. Run again with --exact.",
               file=sys.stderr)
+    # the gap report (salvage): where the area's audio was lost, in the area's own time. The #93
+    # frame above is not damage.
+    gaps = [g for g in run.gaps if not (last_frame_padded and g == _native.Gap(last, 1, "missing"))]
+    lost = run.gaps_total - (len(run.gaps) - len(gaps))
+    if o.salvage and lost:
+        o.damaged += lost
+        label = f"{area.speaker_config} area" if area is not None else "area"
+        for g in gaps:
+            log.warning("salvage: gap %s", g)
+            print(f"salvage: {label}: gap at {g}", file=sys.stderr)
+        if lost > len(gaps):
+            print(f"salvage: {label}: {lost - len(gaps)} more gaps not listed", file=sys.stderr)
+        if run.unreadable_sectors:
+            print(f"salvage: {label}: {run.unreadable_sectors} sectors could not be read and were taken "
+                  "as zeros", file=sys.stderr)
     for j in jobs:
         s = j.spec
         safeio.check_own_file(s.path)       # reopened by name below
@@ -1259,7 +1310,8 @@ def _finish(img, disc, area, jobs: list[Job], o: Opts, run: _native.RunInfo, iso
         log.info("wrote track %s: %d frames, %d missing, %d DST errors", j.track, s.frames_written,
                  s.frames_missing, s.dst_errors)
         if s.dst_errors or s.frames_missing and not (last_frame_padded and s.frames_missing == 1):
-            rc = 1
+            if not o.salvage:       # salvage: the run's exit status says "converted, with damage"
+                rc = 1
             say(f"\n Warning: {j.final.name}: {s.frames_missing} missing frames, {s.dst_errors} DST decode errors")
     elapsed = time.strftime("%H hours:%M minutes:%S seconds", time.gmtime(time.time() - started))
     say(f"\n\n Ended at: {time.asctime()} [elapsed: {elapsed}]")

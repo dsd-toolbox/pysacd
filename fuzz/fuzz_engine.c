@@ -76,6 +76,17 @@ static int read_mem(void *ctx, uint32_t lsn, uint32_t count, uint8_t *buf)
     return sb_disc_read_sectors(ctx, lsn, count, buf, (size_t)count * 2048) == SB_STATUS_OK ? 0 : -1;
 }
 
+/* a sector source with unreadable sectors (salvage mode): a read that covers a sector at or
+   past LSN 600 whose number is 63 modulo 64 fails, so a batch read fails and its single-sector
+   retries fail for that sector only */
+static int read_flaky(void *ctx, uint32_t lsn, uint32_t count, uint8_t *buf)
+{
+    for (uint32_t i = 0; i < count; i++)
+        if (lsn + i >= 600 && (lsn + i) % 64 == 63)
+            return -1;
+    return read_mem(ctx, lsn, count, buf);
+}
+
 /* the DSF channel type for an area of unspecified layout, as pysacd gives */
 static const int64_t channel_type[] = {0, 1, 2, 3, 5, 6, 7};
 
@@ -180,7 +191,9 @@ enum {
     CFG_FLAGS,          /* FLAG_* bits */
     CFG_THREADS,        /* sc_area_t.threads: 1 + v % MAX_THREADS */
     CFG_CANCEL,         /* bits 7-6: CANCEL_*; bits 5-0: when (log messages, or 100 us steps) */
-    CFG_FLAC,           /* bits 3-0: FLAC level (v % 9); bit 4: a PADDING block */
+    CFG_FLAC,           /* FLAC level (v % 9); bit 4: a PADDING block; bit 5: salvage, with a gap
+                           report of GAPS_CAP entries; bit 6: with FLAG_SOURCE, a source with
+                           unreadable sectors (read_flaky) */
     CFG_LEAD,           /* DSF chain: frames of the unwritten lead range (0: none, v % 128) */
     CFG_HEAD,           /* DSF chain: head_frame = first written frame - 1 - (v % 4); 0xFF: none */
     CFG_GAP,            /* seek_min_gap in sectors; 0xFF: the default (-1) */
@@ -377,8 +390,17 @@ static void run_area_cfg(const uint8_t *cfg, const char *image, SbDisc *disc, co
     a.check_frame = flags & FLAG_CHECK ? le16(cfg + CFG_CHECK) : UINT32_MAX;
     if (flags & FLAG_SOURCE) {
         a.sector_size = 2048;
-        a.read_fn = read_mem;
+        a.read_fn = cfg[CFG_FLAC] & 64 ? read_flaky : read_mem;
         a.read_ctx = disc;
+    }
+    /* salvage: a report smaller than the gaps a damaged image can have, so the count passes it */
+    enum { GAPS_CAP = 4 };
+    sc_gap_t gaps[GAPS_CAP + 1];
+    memset(gaps, 0xA5, sizeof gaps);
+    if (cfg[CFG_FLAC] & 32) {
+        a.salvage = 1;
+        a.gaps = gaps;
+        a.gaps_cap = GAPS_CAP;
     }
     int misuse = cfg[CFG_MISUSE];
     if (nouts && (misuse & MISUSE_EMPTY))
@@ -416,6 +438,14 @@ static void run_area_cfg(const uint8_t *cfg, const char *image, SbDisc *disc, co
         threaded = pthread_create(&t, NULL, cancel_main, &c) == 0;
     }
     sacdconv_area_run(&a, outs, nouts);
+    if (a.salvage) {
+        /* the report stays inside the caller's array, and what it holds is well formed */
+        if (gaps[GAPS_CAP].first != 0xA5A5A5A5u || gaps[GAPS_CAP].count != 0xA5A5A5A5u)
+            abort();
+        for (uint32_t i = 0; i < a.gaps_count && i < GAPS_CAP; i++)
+            if (!gaps[i].count || (gaps[i].reason != SC_GAP_MISSING && gaps[i].reason != SC_GAP_UNDECODABLE))
+                abort();
+    }
     if (threaded) {
         pthread_mutex_lock(&c.mu);
         c.done = 1;
