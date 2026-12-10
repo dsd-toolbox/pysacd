@@ -111,8 +111,8 @@ typedef struct {
     sc_gap_t       *gaps;
     uint32_t        gaps_cap;
     uint32_t        gaps_count;
-    /* Salvage mode (out): sectors the sector source could not read, read as zeros. A sector
-       that was asked for twice counts twice. */
+    /* Salvage mode (out): sectors the sector source could not read, read as zeros. A block
+       of the image that is read again counts again. */
     uint64_t        unreadable_sectors;
 } sc_area_t;
 

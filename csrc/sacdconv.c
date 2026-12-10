@@ -447,35 +447,92 @@ static engine_t *running;
 typedef struct {
     sc_area_t *a;
     uint8_t   *scratch;         /* READ_SECTORS sectors */
+    uint32_t   blk;             /* salvage: 1 + the block held in scratch, 0: none */
+    uint8_t    bad[READ_SECTORS];       /* salvage: that block's sectors that read as zeros */
 } sb_source_t;
 
-/* Salvage mode: the source could not read sectors lsn .. lsn + n. Read them one by one; a sector
-   that still fails reads as zeros, which scarletbook then reports as frames not found. The work
-   is bounded: after SALVAGE_TRIES failures in a row the rest of this read is taken as
-   unreadable without asking again, so a source that is gone costs SALVAGE_TRIES + 1 calls per
-   READ_SECTORS sectors, not one per sector. */
+/* Salvage mode: the sector source is read a READ_SECTORS block at a time, whatever the size of
+   scarletbook's reads, and the block is kept in src->scratch until a read lies elsewhere. A block
+   that does not read whole is read sector by sector; a sector that fails reads as zeros, which
+   scarletbook then reports as frames not found. The work is bounded: after SALVAGE_TRIES failures
+   in a row the next sector is asked for TRIES ahead, then twice as far, and so on; a sector read
+   there ends the run of failures and the end is found by halving. A source that is gone costs about
+   SALVAGE_TRIES + log2(READ_SECTORS) calls per block, not one per sector. */
 #define SALVAGE_TRIES 32
 
-static void salvage_read(sc_area_t *a, uint32_t lsn, uint32_t n, uint8_t *buf)
+static int salvage_try(sb_source_t *src, uint32_t lsn, uint32_t i)
 {
-    uint32_t bad = 0, row = 0, first = 0, last = 0;
-    for (uint32_t i = 0; i < n; i++) {
-        uint8_t *p = buf + (size_t)i * LSN_SIZE;
-        if (row < SALVAGE_TRIES && !cancelled(a) && a->read_fn(a->read_ctx, lsn + i, 1, p) == 0) {
-            row = 0;
-            continue;
-        }
-        row++;
-        memset(p, 0, LSN_SIZE);
-        if (bad++ == 0)
-            first = lsn + i;
-        last = lsn + i;
+    uint8_t *p = src->scratch + (size_t)i * LSN_SIZE;
+    sc_area_t *a = src->a;
+    if (!cancelled(a) && a->read_fn(a->read_ctx, lsn + i, 1, p) == 0) {
+        src->bad[i] = 0;
+        return 1;
     }
-    a->error[0] = 0;            /* the source's message for a read that is no longer a failure */
-    a->unreadable_sectors += bad;
-    if (bad)
-        sc_log(a, SC_WARNING, "salvage: %u unreadable sector%s between LSN %u and %u read as zeros",
-               bad, bad == 1 ? "" : "s", first, last);
+    memset(p, 0, LSN_SIZE);
+    src->bad[i] = 1;
+    return 0;
+}
+
+/* Fill the cache with block blk (sectors blk * READ_SECTORS ..). Returns -1 if cancelled. */
+static int salvage_fill(sb_source_t *src, uint32_t blk)
+{
+    sc_area_t *a = src->a;
+    uint32_t lsn = blk * READ_SECTORS;
+    uint64_t left = a->image_sectors - lsn;
+    uint32_t m = left < READ_SECTORS ? (uint32_t)left : READ_SECTORS;
+    src->blk = 0;
+    memset(src->bad, 0, sizeof src->bad);
+    if (a->read_fn(a->read_ctx, lsn, m, src->scratch) != 0) {
+        if (cancelled(a))
+            return -1;
+        uint32_t i = 0, row = 0;
+        while (i < m) {
+            if (cancelled(a))
+                return -1;
+            if (row < SALVAGE_TRIES) {
+                row = salvage_try(src, lsn, i++) ? 0 : row + 1;
+                continue;
+            }
+            uint32_t lo = i - 1, step = SALVAGE_TRIES, j;     /* lo: known bad */
+            for (;;) {
+                j = lo + step < m - 1 ? lo + step : m - 1;
+                if (salvage_try(src, lsn, j)) {
+                    while (j - lo > 1) {
+                        uint32_t mid = lo + (j - lo) / 2;
+                        if (salvage_try(src, lsn, mid))
+                            j = mid;
+                        else
+                            lo = mid;
+                    }
+                    break;
+                }
+                lo = j;
+                if (j == m - 1)
+                    break;
+                step *= 2;
+            }
+            for (uint32_t k = i; k <= lo; k++) {
+                memset(src->scratch + (size_t)k * LSN_SIZE, 0, LSN_SIZE);
+                src->bad[k] = 1;
+            }
+            i = lo + 1;
+            row = 0;
+        }
+        uint32_t bad = 0, first = 0, last = 0;
+        for (uint32_t k = 0; k < m; k++)
+            if (src->bad[k]) {
+                if (bad++ == 0)
+                    first = lsn + k;
+                last = lsn + k;
+            }
+        a->error[0] = 0;        /* the source's message for a read that is no longer a failure */
+        a->unreadable_sectors += bad;
+        if (bad)
+            sc_log(a, SC_WARNING, "salvage: %u unreadable sector%s between LSN %u and %u read as zeros",
+                   bad, bad == 1 ? "" : "s", first, last);
+    }
+    src->blk = blk + 1;
+    return 0;
 }
 
 static int64_t sb_read_at(void *user, uint64_t offset, uint8_t *buf, size_t len)
@@ -492,14 +549,25 @@ static int64_t sb_read_at(void *user, uint64_t offset, uint8_t *buf, size_t len)
         uint64_t pos = offset + done;
         uint64_t lsn = pos / LSN_SIZE;
         size_t skip = (size_t)(pos % LSN_SIZE);
+        if (a->salvage) {
+            uint32_t blk = (uint32_t)(lsn / READ_SECTORS);
+            if (src->blk != blk + 1 && salvage_fill(src, blk) != 0)
+                return -1;
+            size_t at = (size_t)(lsn % READ_SECTORS) * LSN_SIZE + skip;
+            size_t k = (size_t)READ_SECTORS * LSN_SIZE - at;
+            if (pos + k > total)
+                k = (size_t)(total - pos);
+            if (k > len - done)
+                k = len - done;
+            memcpy(buf + done, src->scratch + at, k);
+            done += k;
+            continue;
+        }
         uint64_t n = (skip + (len - done) + LSN_SIZE - 1) / LSN_SIZE;
         if (n > READ_SECTORS)
             n = READ_SECTORS;
-        if (a->read_fn(a->read_ctx, (uint32_t)lsn, (uint32_t)n, src->scratch) != 0) {
-            if (!a->salvage || cancelled(a))
-                return -1;
-            salvage_read(a, (uint32_t)lsn, (uint32_t)n, src->scratch);
-        }
+        if (a->read_fn(a->read_ctx, (uint32_t)lsn, (uint32_t)n, src->scratch) != 0)
+            return -1;
         size_t k = (size_t)n * LSN_SIZE - skip;
         if (k > len - done)
             k = len - done;

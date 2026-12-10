@@ -90,6 +90,7 @@ class Library(unittest.TestCase):
         iso = self.dir / "in.iso"
         iso.write_bytes(image)
         out = self.dir / "out.dff"
+        out.unlink(missing_ok=True)     # a test may run the area twice
         with SACDImage(str(iso)) as img:
             disc = img.read_toc()
             run = _native.run_area(img, str(iso), disc.stereo, [_native.OutputSpec("dff", out, lo, hi)],
