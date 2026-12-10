@@ -79,7 +79,7 @@ class Library(unittest.TestCase):
         cls.disc = Disc()
 
     def setUp(self):
-        self.tmp = fsutil.TempDir(prefix="pysacd-salvage")
+        self.tmp = fsutil.TempDir(prefix="pysacd-sg")
         self.dir = Path(self.tmp.name)
 
     def tearDown(self):
@@ -212,9 +212,14 @@ class Library(unittest.TestCase):
                                      sacdgen.DiscInfo(title="filler"))
         with self.assertLogs("pysacd.engine", "WARNING"):
             run, data = self.run_area(bytes(img), hi=120, salvage=True)
-        self.assertEqual(run.gaps, [Gap(40, 5, "undecodable")])
+        # Random bytes behind a "compressed" flag need not all fail to decode: the report names
+        # exactly the frames among 40-44 that were written as filler, and nothing else is touched
+        self.assertEqual(len(run.gaps), 1, run.gaps)
+        (gap,) = run.gaps
+        self.assertEqual(gap.reason, "undecodable")
+        self.assertTrue(40 <= gap.first and gap.first + gap.count <= 45, gap)
         for k in range(120):
-            want = b"\x55" * FRAME if 40 <= k < 45 else sacdgen._dsd_frame(2, k)
+            want = b"\x55" * FRAME if gap.first <= k < gap.first + gap.count else sacdgen._dsd_frame(2, k)
             self.assertEqual(data[k * FRAME:(k + 1) * FRAME], want, f"frame {k}")
 
     def test_the_report_is_capped_and_counts_the_rest(self):
@@ -235,7 +240,7 @@ class Commands(unittest.TestCase):
         cls.disc = Disc()
 
     def setUp(self):
-        self.tmp = fsutil.TempDir(prefix="pysacd-salvage")
+        self.tmp = fsutil.TempDir(prefix="pysacd-sg")
         self.dir = Path(self.tmp.name)
         self.n = 0
 
