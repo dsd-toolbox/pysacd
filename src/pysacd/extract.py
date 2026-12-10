@@ -444,11 +444,15 @@ def plan_area(img, disc: Disc, area: Area, o: Opts, out_dir: Path, album_filenam
     seen: set[str] = set()         # --templates: names equal case-folded/NFC get " (2)" (#47)
     template_dirs: dict[Path, dict[str, int]] = {}
     prev_end = None
+    capacity = area_frame_capacity(area, img.total_sectors)
     for idx, (tracks, name) in enumerate(groups):
         first, last = tracks[0], tracks[-1]
         start = track_range(area, first, o.trimming)[0]
         end = track_range(area, last, o.trimming)[1]
         path = Path(sbcompat.make_filename(str(out_dir), name, ext))
+        if o.salvage and end > capacity:
+            _left_out(o, path.name, kind, start, end, capacity)    # no layout for frames the image lacks
+            continue
         if o.templates:
             from .convert import unique_path
             path = unique_path(_template_path(disc, area, first, ext, o, match), seen)
@@ -1228,6 +1232,13 @@ def _execute(img, disc, area, jobs: list[Job], o: Opts, iso_path) -> int:
         raise
 
 
+def _left_out(o: Opts, name: str, kind: str, start: int, end: int, capacity: int) -> None:
+    o.damaged += 1
+    log.warning("salvage: %s not written: frames %d-%d, the image holds at most %d", kind, start, end, capacity)
+    print(f"salvage: {safetext.for_terminal(name)} not written: its audio (frames "
+          f"{start}-{end - 1}) lies past what the image holds (at most {capacity} frames)", file=sys.stderr)
+
+
 def _salvageable(img, area: Area, jobs: list[Job], o: Opts) -> list[Job]:
     """Salvage mode: the jobs whose frames the image can hold at all. A file cut far short lacks
     the sectors of its later tracks, and a run that asks for more frames than the image's
@@ -1237,12 +1248,7 @@ def _salvageable(img, area: Area, jobs: list[Job], o: Opts) -> list[Job]:
     keep = [j for j in jobs if j.spec.tc_end <= capacity]
     for j in jobs:
         if j.spec.tc_end > capacity:
-            o.damaged += 1
-            log.warning("salvage: %s not written: frames %d-%d, the image holds at most %d", j.kind,
-                        j.spec.tc_start, j.spec.tc_end, capacity)
-            print(f"salvage: {safetext.for_terminal(j.final.name)} not written: its audio (frames "
-                  f"{j.spec.tc_start}-{j.spec.tc_end - 1}) lies past what the image holds (at most {capacity} "
-                  "frames)", file=sys.stderr)
+            _left_out(o, j.final.name, j.kind, j.spec.tc_start, j.spec.tc_end, capacity)
     return keep
 
 
