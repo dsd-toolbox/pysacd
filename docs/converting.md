@@ -202,8 +202,10 @@ pysacd convert --salvage damaged.iso
   decode as 0x55 filler, so every track keeps its length and timing. (A DSDIFF file that keeps
   DST, `pysacd-extract -p` without `-c`, leaves missing frames out, as it always has.)
 - A sector that the file or drive can't deliver is read as zeros instead of ending the run, for
-  an image of plain 2048-byte sectors. After 32 unreadable sectors in a row, the rest of that
-  read (up to 1024 sectors) is taken as unreadable without asking again.
+  an image of plain 2048-byte sectors. After 32 unreadable sectors in a row, the source is
+  asked about sectors further ahead (32, 64, 128 ... on), and once one reads, the end of the run is
+  found by halving: at most about 50 reads for a run in a block of 1024 sectors. Sectors inside that
+  span that would in fact have read are zeroed with the run: a trade for the bound.
 - Every gap is reported on stderr, in the area's own time (minutes:seconds:frames, 75 frames a
   second) with its first frame, length and reason:
 

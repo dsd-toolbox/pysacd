@@ -188,7 +188,8 @@ class Library(unittest.TestCase):
 
     def test_a_source_that_is_gone_costs_bounded_work(self):
         # every read from LOST on fails: the rest of the area is one gap, and the source is asked
-        # at most 33 times per read of 1024 sectors, not once per sector
+        # at most about 50 times per run of failures in a block of 1024 sectors (1 + 32 + 6 probes + 10
+        # halvings), not once per sector
         a = self.disc.lsn(LOST[0])
         calls = [0]
 
@@ -202,7 +203,7 @@ class Library(unittest.TestCase):
         self.assertEqual(run.gaps, [Gap(MID.first, FRAMES - MID.first, "missing")])
         self.assertEqual(data[:MID.first * FRAME], b"".join(_frame(k) for k in range(MID.first)))
         sectors = self.disc.lay.audio_end + 1 - a
-        self.assertLess(calls[0], 200 + 34 * (sectors // 64 + 2))
+        self.assertLess(calls[0], 200 + 50 * (sectors // 1024 + 2))
 
     def test_frames_that_do_not_decode_are_a_gap_of_filler(self):
         frames = [sacdgen._dst_frame(2, k) for k in range(120)]
