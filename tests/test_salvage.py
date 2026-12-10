@@ -212,14 +212,20 @@ class Library(unittest.TestCase):
                                      sacdgen.DiscInfo(title="filler"))
         with self.assertLogs("pysacd.engine", "WARNING"):
             run, data = self.run_area(bytes(img), hi=120, salvage=True)
-        # Random bytes behind a "compressed" flag need not all fail to decode: the report names
-        # exactly the frames among 40-44 that were written as filler, and nothing else is touched
+        # Random bytes behind a "compressed" flag need not all fail to decode (one may decode to
+        # noise): the report names exactly the frames among 40-44 written as filler, and every
+        # frame outside 40-44 is the disc's own
         self.assertEqual(len(run.gaps), 1, run.gaps)
         (gap,) = run.gaps
         self.assertEqual(gap.reason, "undecodable")
         self.assertTrue(40 <= gap.first and gap.first + gap.count <= 45, gap)
         for k in range(120):
-            want = b"\x55" * FRAME if gap.first <= k < gap.first + gap.count else sacdgen._dsd_frame(2, k)
+            if gap.first <= k < gap.first + gap.count:
+                want = b"\x55" * FRAME
+            elif 40 <= k < 45:
+                continue
+            else:
+                want = sacdgen._dsd_frame(2, k)
             self.assertEqual(data[k * FRAME:(k + 1) * FRAME], want, f"frame {k}")
 
     def test_the_report_is_capped_and_counts_the_rest(self):
@@ -261,7 +267,10 @@ class Commands(unittest.TestCase):
         root = fsutil.lp(out)
         files = {p.name: p.read_bytes() for p in root.rglob("*") if p.is_file()}
         iso.unlink()
-        return r.returncode, files, r.stderr
+        err = r.stderr
+        if r.returncode not in (0, 3):      # what a failed run said on stdout helps to read the failure
+            err += "\n-- stdout --\n" + r.stdout
+        return r.returncode, files, err
 
     def extract(self, image: bytes, *flags: str):
         return self.run_py(image, "-m", "pysacd.extract", "--no-cfg", "-2", "-s", *flags, "-o", "{out}", "-i", "{iso}")
