@@ -4,7 +4,7 @@
 The minimum Python in prose is not checked here: it is a facts region (docs_facts.py of the shared
 docs tools).
 
-    python3 -I tools/check_doc_versions.py      # Python 3.11 or later (tomllib)
+    python3 -I tools/check_doc_versions.py      # Python 3.11 or later (tomllib), or 3.10 with tomli
 
 A short list of known sentences, not a scan for every number: each pattern below is matched
 in README.md and every docs/**/*.md, and each match must say what the source of truth says.
@@ -19,7 +19,10 @@ import re
 import sys
 from pathlib import Path
 
-import tomllib
+if sys.version_info >= (3, 11):
+    import tomllib
+else:                       # Python 3.10: the same parser, from PyPI
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
 
