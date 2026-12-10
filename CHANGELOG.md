@@ -12,6 +12,14 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ### Added
 
+- Salvage mode, first part (#224): `--salvage` on `pysacd convert` and `pysacd-extract`, `salvage=True`
+  for `run_area` and `sc_area_t.salvage` in the C API convert what a damaged image still holds. Audio
+  the image lacks is written as silence of the same length and DST frames that don't decode as filler,
+  a sector that can't be read is taken as zeros instead of ending the run, every gap is reported
+  (first frame, length, reason; `RunInfo.gaps` for every run), and the exit status is 3, "converted,
+  with damage", when anything was lost. Without the option nothing changes. See
+  [converting](docs/converting.md#salvage-mode). Not yet: reasons finer than `missing` and
+  `undecodable`, and DSF and DSDIFF files as input.
 - CI's TSan job builds the scarletbook and dsd2pcm Rust libraries for ThreadSanitizer
   (`tools/rust_tsan.py`, pinned nightly in `rust-tsan.lock`, `-Zsanitizer=thread -Zbuild-std`) and
   no longer suppresses reports inside them, so a report from the job means something (#232). The

@@ -80,9 +80,9 @@ outside −120 to +24 dB, raises `NativeError` before anything is written. The r
 
 - **Something failed:** run again with `--log-file pysacd.log` and attach the log to an
   [issue](https://github.com/dsd-toolbox/pysacd/issues); [logging](logging.md) says what it records.
-- **A run stops because most of the audio is missing:** the image is damaged or cut short. See
-  `--allow-silence` in [pysacd-extract](sacd_extract.md#extensions) and
-  [why](security.md#hostile-images).
+- **A run stops because most of the audio is missing:** the image is damaged or cut short.
+  `--salvage` converts what it still holds and lists every gap
+  ([salvage mode](converting.md#salvage-mode)); see also [why](security.md#hostile-images).
 - **`pysacd convert` refuses to run as root:** run it as an ordinary user; see
   [running as root](security.md#running-as-root).
 - **Windows: a path is longer than 260 characters:** pysacd writes it anyway; other programs may

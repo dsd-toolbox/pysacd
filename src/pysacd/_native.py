@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import logging
 import os
@@ -48,6 +49,15 @@ class _Output(ctypes.Structure):
         ("samples", ctypes.c_uint64),
         ("data_bytes", ctypes.c_uint64),
         ("error", ctypes.c_char * 256),
+    ]
+
+
+class _Gap(ctypes.Structure):
+    # Must match sc_gap_t in csrc/sacdconv_api.h
+    _fields_ = [
+        ("first", ctypes.c_uint32),
+        ("count", ctypes.c_uint32),
+        ("reason", ctypes.c_int),
     ]
 
 
@@ -100,6 +110,12 @@ class _Area(ctypes.Structure):
         ("pcm_filter", ctypes.c_int),
         ("pcm_cutoff", ctypes.c_int),
         ("pcm_clipped", ctypes.c_uint64),
+        # salvage mode and the gap report
+        ("salvage", ctypes.c_int),
+        ("gaps", ctypes.POINTER(_Gap)),
+        ("gaps_cap", ctypes.c_uint32),
+        ("gaps_count", ctypes.c_uint32),
+        ("unreadable_sectors", ctypes.c_uint64),
     ]
 
 
@@ -136,7 +152,7 @@ def _load():
     return _lib
 
 
-ABI = 9    # SACDCONV_ABI in csrc/sacdconv.c
+ABI = 10   # SACDCONV_ABI in csrc/sacdconv.c
 
 
 def _layout(struct) -> list[int]:
@@ -153,7 +169,7 @@ def _check_abi(lib, path) -> None:
     if abi != ABI:
         raise NativeError(f"{path} has engine ABI {abi}, this pysacd needs {ABI}; rebuild it (make clean all)")
     lib.sacdconv_layout.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_uint32), ctypes.c_int]
-    for which, struct in ((0, _Area), (1, _Output)):
+    for which, struct in ((0, _Area), (1, _Output), (2, _Gap)):
         want = _layout(struct)
         buf = (ctypes.c_uint32 * 64)()
         n = lib.sacdconv_layout(which, buf, 64)
@@ -325,6 +341,30 @@ class OutputSpec:
     dst_index: list[tuple[int, int]] = field(default_factory=list)   # DSDIFF DST: (offset, length)
 
 
+# sc_gap_t.reason (SC_GAP_* in csrc/sacdconv_api.h)
+GAP_REASONS = {1: "missing", 2: "undecodable"}
+MAX_GAPS = 4096         # gaps kept per run; RunInfo.gaps_total counts them all
+# Exit status of pysacd convert and pysacd-extract with --salvage: converted, with damage
+EXIT_SALVAGED = 3
+
+
+@dataclass(frozen=True)
+class Gap:
+    """A stretch of an area's frames that a run could not take from the image: `count` frames
+    from frame `first` (75 frames per second, counted from the area's start). `reason` is
+    "missing" (not found in the image: cut short, zeroed or unreadable sectors; written as
+    silence, and left out of a DSDIFF file that keeps DST) or "undecodable" (a DST frame that
+    does not decode; written as 0x55 filler)."""
+    first: int
+    count: int
+    reason: str
+
+    def __str__(self) -> str:
+        t = lambda f: f"{f // 4500:02d}:{f // 75 % 60:02d}:{f % 75:02d}"
+        return (f"{t(self.first)}-{t(self.first + self.count - 1)} (frame {self.first}, {self.count} "
+                f"frame{'s' if self.count != 1 else ''}, {self.count / 75:.2f} s): {self.reason}")
+
+
 @dataclass
 class RunInfo:
     """How run_area read the area. A range far into an area starts provisionally unless exact
@@ -347,6 +387,12 @@ class RunInfo:
     frames_total: int = 0
     # PCM samples clamped to 24 bits in the frames the outputs cover (a gain above 0 dB can clip)
     pcm_clipped: int = 0
+    # the gap report: every stretch of frames in the outputs' ranges that the image did not
+    # give, in frame order (at most MAX_GAPS; gaps_total counts them all), and the sectors a
+    # salvage run could not read and took as zeros
+    gaps: list[Gap] = field(default_factory=list)
+    gaps_total: int = 0
+    unreadable_sectors: int = 0
 
 
 @dataclass
@@ -375,7 +421,7 @@ def run_area(image: SACDImage, iso_path: str | os.PathLike, area: Area | None, s
              progress: Callable[[Progress], None] | None = None, interval: float = 0.5,
              source: SectorSource | None = None, exact: bool = False, allow_silence: bool = False,
              seek_min_gap: int | None = None, pcm_filter: str | None = None,
-             pcm_cutoff: str | None = None) -> RunInfo:
+             pcm_cutoff: str | None = None, salvage: bool = False) -> RunInfo:
     """Produce all outputs from one area in a single pass. Blocking, multithreaded.
 
     `progress` is called from this thread every `interval` seconds while the
@@ -393,6 +439,11 @@ def run_area(image: SACDImage, iso_path: str | os.PathLike, area: Area | None, s
     A run stops once it has written more silence and filler (frames the image lacks, frames
     that don't decode) than audio, plus 10 seconds: an image of holes can't turn into gigabytes.
     `allow_silence` lifts that for a run, to rescue what a damaged rip still holds.
+
+    `salvage` converts what a damaged image still holds: it lifts the same bound, and sectors
+    that cannot be read (the file's, or the `source`'s: a read that raises) are taken as zeros
+    instead of ending the run, so their frames become gaps. The limit on the frames a run may
+    write stays. Every run returns its gap report in RunInfo.gaps, with or without `salvage`.
 
     FLAC and WAV outputs use `pcm_filter` ("precise" or "pysacd") with `pcm_cutoff`
     ("standard", "low" or "wide"); None picks the default for the rate (pcm_settings), and a
@@ -468,6 +519,9 @@ def run_area(image: SACDImage, iso_path: str | os.PathLike, area: Area | None, s
     a.image_sectors = image.total_sectors
     a.exact = int(exact)
     a.allow_filler = int(allow_silence)
+    a.salvage = int(salvage)
+    gaps = (_Gap * MAX_GAPS)()
+    a.gaps, a.gaps_cap = gaps, MAX_GAPS
     a.seek_min_gap = -1 if seek_min_gap is None else seek_min_gap
     # #93 workaround: the frame before the area's last one is tested for DSD silence
     a.check_frame = area.total_playtime.total_frames - 2 if area is not None and \
@@ -497,23 +551,57 @@ def run_area(image: SACDImage, iso_path: str | os.PathLike, area: Area | None, s
             ctypes.memmove(buf, data, len(data))
             return 0
         except Exception as e:
-            log.exception("sector source failed at LSN %d (+%d)", lsn, count)
+            if salvage:     # the engine asks again sector by sector, then takes zeros
+                log.warning("sector source failed at LSN %d (+%d): %s", lsn, count, e)
+            else:
+                log.exception("sector source failed at LSN %d (+%d)", lsn, count)
             a.error = str(e).encode(errors="replace")[:255]
             return -1
 
     callbacks = [_LOG_FN(on_log)]
     a.log_fn = callbacks[0]
     a.log_level = log.getEffectiveLevel()
-    if source is not None:
-        if image.sector_size != 2048:
-            raise NativeError("a sector source must deliver plain 2048-byte sectors")
-        callbacks.append(_READ_FN(on_read))
-        a.read_fn = callbacks[1]
-    for s in specs:
-        log.debug("output %s %s: frames %d-%d%s", s.format, s.path, s.tc_start, s.tc_end,
-                  f", -z head frame {s.head_frame}" if s.head_frame >= 0 else "")
+    with contextlib.ExitStack() as opened:
+        if salvage and source is None and specs and iso_out is None and image.sector_size == 2048 \
+                and image.data_offset == 0:
+            # Salvage reads a plain image through a sector source of its own, so that a sector
+            # the file or drive cannot deliver costs its frames, not the run. (Other sector
+            # layouts are read by path: a read error there still ends the run.)
+            f = opened.enter_context(open(iso_path, "rb", buffering=0))
+            source = _file_source(f)
+        if source is not None:
+            if image.sector_size != 2048:
+                raise NativeError("a sector source must deliver plain 2048-byte sectors")
+            callbacks.append(_READ_FN(on_read))
+            a.read_fn = callbacks[1]
+        for s in specs:
+            log.debug("output %s %s: frames %d-%d%s", s.format, s.path, s.tc_start, s.tc_end,
+                      f", -z head frame {s.head_frame}" if s.head_frame >= 0 else "")
+        try:
+            return _run(lib, a, outs, specs, gaps, progress, interval)
+        finally:
+            del callbacks, keep     # alive until the engine has returned
 
-    result = []
+
+def _file_source(f) -> SectorSource:
+    """A sector source over an open image file of plain 2048-byte sectors (salvage mode). The
+    engine reads through it from one thread."""
+    def read(lsn: int, count: int) -> bytes:
+        f.seek(lsn * 2048)
+        want = count * 2048
+        parts = []
+        while want:
+            b = f.read(want)
+            if not b:
+                break
+            parts.append(b)
+            want -= len(b)
+        return b"".join(parts)
+    return read
+
+
+def _run(lib, a, outs, specs, gaps, progress, interval) -> RunInfo:
+    result: list[int] = []
     t = threading.Thread(target=lambda: result.append(lib.sacdconv_area_run(ctypes.byref(a), outs, len(specs))),
                          name="engine")
     t.start()
@@ -545,5 +633,8 @@ def run_area(image: SACDImage, iso_path: str | os.PathLike, area: Area | None, s
                    refuted_from=none(a.refuted_from), missing=a.missing_count,
                    missing_first=none(a.missing_first), missing_last=none(a.missing_last),
                    before_last_silent=None if a.check_silent < 0 else bool(a.check_silent),
-                   frames_done=a.frames_done, frames_total=a.frames_total, pcm_clipped=a.pcm_clipped)
+                   frames_done=a.frames_done, frames_total=a.frames_total, pcm_clipped=a.pcm_clipped,
+                   gaps=[Gap(g.first, g.count, GAP_REASONS.get(g.reason, f"reason {g.reason}"))
+                         for g in gaps[:min(a.gaps_count, MAX_GAPS)]],
+                   gaps_total=a.gaps_count, unreadable_sectors=a.unreadable_sectors)
     return info

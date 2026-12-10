@@ -98,6 +98,16 @@ written. The returned `RunInfo` carries `pcm_clipped`, the samples clipped to 24
 outputs' frames (the engine also logs a warning). What each filter and cutoff passes is in
 [converting](converting.md#pcm-filters-and-cutoffs).
 
+`RunInfo.gaps` is the run's gap report: a list of `Gap(first, count, reason)`, one per stretch of
+frames in the outputs' ranges that the image didn't give, in frame order. `first` is the area's
+frame number (75 a second), and `reason` is `"missing"` (not found in the image; written as
+silence) or `"undecodable"` (a DST frame that doesn't decode; written as 0x55). At most 4096 are
+kept; `gaps_total` counts them all. `salvage=True` converts what a damaged image still holds
+([salvage mode](converting.md#salvage-mode)): it lifts the limit on silence, and sectors that
+can't be read (the file's, or a `source` that raises) are taken as zeros and counted in
+`unreadable_sectors` instead of ending the run. In C, these are `sc_area_t.salvage`, `gaps`,
+`gaps_cap`, `gaps_count` and `unreadable_sectors` (`csrc/sacdconv_api.h`).
+
 ## See also
 
 - [User guide](user-guide.md#use-it-as-a-library): running the engine from Python

@@ -188,7 +188,7 @@ def _convert(args) -> int:
                 tmp, _ = remote.fetch_temp(
                     *addr, opts.output_dir or ".", wanted,
                     progress=remote.RateMeter(lambda m: (sys.stderr.write(m), sys.stderr.flush())))
-            rc |= convert(tmp or iso, opts)
+            rc = _worse(rc, convert(tmp or iso, opts))
         except (OSError, SACDError) as e:
             print(f"{iso}: {e}", file=sys.stderr)
             rc = 1
@@ -196,6 +196,12 @@ def _convert(args) -> int:
             if tmp:
                 Path(tmp).unlink(missing_ok=True)
     return rc
+
+
+def _worse(a: int, b: int) -> int:
+    """The exit status of two conversions: a failure (1) before "converted, with damage"
+    (--salvage: 3) before success."""
+    return 1 if 1 in (a, b) else max(a, b)
 
 
 def _ps3sim(args) -> int:
@@ -282,6 +288,10 @@ def main(argv: list[str] | None = None) -> int:
                       "(exact on a well-formed disc; slower from a network share) (default off)")
     _bool(c, "allow-silence", "write the tracks even when most of their audio is missing from the image or "
                               "doesn't decode, as silence (default off: such a run stops)")
+    _bool(c, "salvage", "salvage mode: attempts to get all audio data from corrupted files. Audio the image "
+                        "lacks or that doesn't decode is written as silence of the same length, each gap is "
+                        f"reported on stderr, and the exit status is {_native.EXIT_SALVAGED} when anything was lost "
+                        "(default off: a badly damaged image is refused)")
     _bool(c, "musicbrainz", "look up the release on MusicBrainz (default on)")
     c.add_argument("--mb-release", help="use this MusicBrainz release id")
     _bool(c, "mb-text-search", "fall back to title/artist search when barcode/catalog fail (default off)")

@@ -16,7 +16,7 @@ else:                       # Python 3.10: the same parser, from PyPI
     import tomli as tomllib
 
 from . import _native, musicbrainz, safeio, safetext, sbwriter, tagging
-from .toc import FRAME_RATE, Area, Disc, SACDImage, Track, track_range
+from .toc import FRAME_RATE, Area, Disc, SACDImage, Track, area_frame_capacity, track_range
 
 CONFIG_PATH = safeio.config_dir() / "config.toml"
 EXTENSIONS = {"dsf": "dsf", "flac": "flac", "wav": "wav"}
@@ -42,6 +42,7 @@ class Options:
     jobs: int = 0                             # worker threads, 0 = CPU count
     exact: bool = False                       # read the area up to a track far into it, never provisionally (#85)
     allow_silence: bool = False               # no limit on silence written for audio the image lacks
+    salvage: bool = False                     # convert what a damaged image still holds; report the gaps
     musicbrainz: bool = True
     mb_release: str | None = None
     mb_text_search: bool = False
@@ -369,13 +370,25 @@ def convert(iso: str, opts: Options) -> int:
         for w in disc.warnings + [w for a in disc.areas for w in a.warnings]:
             _log(f"warning: {w}")
         failures = 0
+        damage: list[int] = []      # salvage: gaps and tracks left out, per area
         for area in _select_areas(disc, opts.areas):
-            failures += _convert_area(img, iso, disc, area, opts)
-    return 1 if failures else 0
+            failures += _convert_area(img, iso, disc, area, opts, damage)
+    if failures:
+        return 1
+    if sum(damage):
+        _log(f"WARNING: salvage: {_term(iso)} is damaged: {sum(damage)} gap{'s' if sum(damage) != 1 else ''} in "
+             "all (listed above); the files written hold silence or filler there")
+        return _native.EXIT_SALVAGED        # converted, with damage
+    return 0
 
 
-def _convert_area(img: SACDImage, iso: str, disc: Disc, area: Area, opts: Options) -> int:
+def _convert_area(img: SACDImage, iso: str, disc: Disc, area: Area, opts: Options,
+                  damage: list[int] | None = None) -> int:
+    """Convert one area; returns the number of failures. In salvage mode, the number of gaps
+    found (and of tracks left out) is appended to `damage`."""
     label = f"{area.speaker_config} {area.frame_format_name}"
+    if damage is None:
+        damage = []
     match = cover = None
     if opts.musicbrainz:
         try:
@@ -448,7 +461,15 @@ def _convert_area(img: SACDImage, iso: str, disc: Disc, area: Area, opts: Option
     fmt = opts.format
     specs, todo = [], []
     skipped = failed_layouts = 0
+    capacity = area_frame_capacity(area, img.total_sectors)
     for t, tags, path in plan:
+        if opts.salvage and track_range(area, area.tracks.index(t), trimming=not opts.pauses)[1] > capacity:
+            # A file cut far short lacks this track's sectors altogether, and a run that asks
+            # for more frames than the image could hold is refused whole: leave the track out
+            _log(f"  {t.number:2d} salvage: not written: its audio lies past what the image holds "
+                 f"(at most {capacity} frames): {path.name}")
+            damage.append(1)
+            continue
         if path.exists() and not opts.overwrite:
             _log(f"  {t.number:2d} exists, skipped: {path.name}")
             skipped += 1
@@ -477,7 +498,7 @@ def _convert_area(img: SACDImage, iso: str, disc: Disc, area: Area, opts: Option
         run = _native.run_area(img, iso, area, specs, opts.pcm_rate, opts.gain_db, opts.jobs,
                                progress=_progress_printer(label), exact=opts.exact,
                                allow_silence=opts.allow_silence, pcm_filter=opts.pcm_filter,
-                               pcm_cutoff=opts.pcm_cutoff)
+                               pcm_cutoff=opts.pcm_cutoff, salvage=opts.salvage)
     except BaseException as e:
         for spec in specs:
             Path(spec.path).unlink(missing_ok=True)
@@ -490,6 +511,16 @@ def _convert_area(img: SACDImage, iso: str, disc: Disc, area: Area, opts: Option
         _log(f"{label}: WARNING: the start of these tracks was found provisionally, and on this image that "
              f"turned out wrong: frames before {run.refuted_from} may differ from an exact read. Run again "
              "with --exact.")
+
+    if opts.salvage and run.gaps_total:
+        # the gap report: where the area's audio was lost, in the area's own time
+        damage.append(run.gaps_total)
+        for g in run.gaps:
+            _log(f"{label}: salvage: gap at {g}")
+        if run.gaps_total > len(run.gaps):
+            _log(f"{label}: salvage: {run.gaps_total - len(run.gaps)} more gaps not listed")
+        if run.unreadable_sectors:
+            _log(f"{label}: salvage: {run.unreadable_sectors} sectors could not be read and were taken as zeros")
 
     failures = failed_layouts + (1 if run.refuted_from is not None else 0)
     for t, tags, path, spec in todo:

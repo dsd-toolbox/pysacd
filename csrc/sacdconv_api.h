@@ -36,6 +36,17 @@ typedef struct {
     char            error[256];
 } sc_output_t;
 
+/* One stretch of frames a run could not take from the image, in the outputs' ranges (salvage
+   report): count frames from first (area frame numbers), and why */
+typedef struct {
+    uint32_t        first, count;
+    int             reason;             /* SC_GAP_* */
+} sc_gap_t;
+
+#define SC_GAP_MISSING     1    /* not found in the image (cut short, zeroed or lost sectors):
+                                   written as silence; a DSDIFF DST output leaves them out */
+#define SC_GAP_UNDECODABLE 2    /* a DST frame that does not decode: written as 0x55 filler */
+
 typedef struct {
     const char     *iso_path;
     int             sector_size, data_offset;
@@ -88,6 +99,21 @@ typedef struct {
     int             pcm_cutoff;
     /* PCM (out): samples clamped to 24 bits in the frames the outputs cover */
     uint64_t        pcm_clipped;
+    /* Salvage mode (in): 1 converts what a damaged image still holds. As allow_filler, it lifts
+       the bound on frames written as silence or filler, never the frame bound. A sector the
+       sector source (read_fn) cannot read is read as zeros instead of ending the run, so its
+       frames become gaps; a file read by path (no read_fn) still ends the run on a read error. */
+    int             salvage;
+    /* The gap report (any run): the caller's array of gaps_cap entries (NULL: none kept), and
+       (out) gaps_count, how many gaps the run found, in frame order. Only the first gaps_cap are
+       stored, so a count above gaps_cap says the list is incomplete. Adjacent frames lost for
+       the same reason are one gap. */
+    sc_gap_t       *gaps;
+    uint32_t        gaps_cap;
+    uint32_t        gaps_count;
+    /* Salvage mode (out): sectors the sector source could not read, read as zeros. A block
+       of the image that is read again counts again. */
+    uint64_t        unreadable_sectors;
 } sc_area_t;
 
 /* sc_area_t.pcm_filter */

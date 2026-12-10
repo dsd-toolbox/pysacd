@@ -38,6 +38,7 @@ The documentation is licensed [CC BY 4.0](../licenses/CC-BY-4.0.txt), except for
   - [Don't take our word for it](sacd_extract.md#dont-take-our-word-for-it)
 - **[Converting with `pysacd convert`](converting.md)**: naming templates, tags, MusicBrainz, gapless PCM.
   - [PCM filters and cutoffs](converting.md#pcm-filters-and-cutoffs)
+  - [Salvage mode](converting.md#salvage-mode)
   - [Submitting ISRCs to MusicBrainz](converting.md#submitting-isrcs-to-musicbrainz)
 - **[Diagnostic logging](logging.md)**: what to attach when something fails.
 

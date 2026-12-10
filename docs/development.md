@@ -499,7 +499,8 @@ scarletbook before running `sacdconv_area_run()` on each area, in one of two way
   `fuzz/fuzz_engine.c`) before the image choose the outputs (DSF, FLAC, WAV, DSDIFF, DSDIFF DST,
   a second WAV and a gapless DSF chain with a head frame), each over its own range of up to 200
   frames anywhere in the area or past its end, and the run's options: an ISO copy, a sector
-  source, a provisional start, `allow_filler`, 88.2 or 176.4 kHz PCM, gain, 1 to 20 threads, a
+  source (with unreadable sectors, if asked), a provisional start, `allow_filler`, `salvage` with a
+  gap report of four entries, 88.2 or 176.4 kHz PCM, gain, 1 to 20 threads, a
   log callback, a cancel (from the log callback, from another thread or before the run), and
   arguments the engine must refuse. libFuzzer mutates the configuration along with the image.
 
