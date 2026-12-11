@@ -304,7 +304,7 @@ before the gate run:
   bytes per thousand conversions, the smallest steady leak the condition can detect. A run of fewer than
   1,000,000 conversions is printed as an observation, not a result.
 - **Bytes at exit:** separate processes convert 10 and 130 times, three runs each; every run must be
-  within 1,700 bytes (three times the 544 bytes seen, rounded up) of the median of the three 10-conversion runs.
+  within 1,632 bytes (three times the 544 bytes seen) of the median of the three 10-conversion runs.
 - **Controls:** the soak with a planted leak of 128 bytes every 1000 conversions (about 141 KB over the
   run, above the limit) and the exit check with a planted leak of 100 bytes per conversion must both
   fail the gate, and the unmodified build must pass both. The gate run is repeated on a second host.
