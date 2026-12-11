@@ -64,8 +64,9 @@ class JobsCap(unittest.TestCase):
             if r.returncode == 0:
                 self.assertEqual(len(list(out.rglob("*.dsf"))), 2)
             else:
-                # the wording differs between hosts ("cannot start 256 threads", "cannot start threads")
-                self.assertIn("cannot start", text)
+                # the wording differs between hosts ("cannot start 256 threads", "cannot start threads", or the
+                # C library failing a thread's own allocation under the address-space limit)
+                self.assertTrue("cannot start" in text or "thread-local data" in text, text)
 
 
 if __name__ == "__main__":
