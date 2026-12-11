@@ -26,7 +26,11 @@ Calibration the margins come from (the lab's run of 2026-11-27 on an idle host, 
   The widest range was about 15 KB, so SOAK_MARGIN = 3 x 15 KB = 45,000 B over 1.1 million conversions: the
   smallest leak it detects is about 0.04 B per conversion (41 B per thousand conversions).
   Bytes at exit, 3 runs each: n=1 262,960 / 262,992 / 262,960; n=10 273,768 .. 273,816; n=130 273,752 ..
-  273,800. The widest spread between runs was 64 B, so EXIT_MARGIN = 3 x 64 = 192 B.
+  273,800. The widest spread between runs was 64 B (192 B margin).
+  Recalibrated 2026-12-11 (aclater/pysacd-work#1346): with the statically linked scarletbook and dsd2pcm
+  libraries the level is about 1,260,000 B and the n=10 runs of gate runs 853, 855 and 870 spread 544 B
+  (1,259,720 .. 1,260,264), the n=130 runs the same; EXIT_MARGIN = 3 x 544 rounded up = 1,700 B. The
+  planted 100 B per conversion adds 12,000 B between n=10 and n=130, seven times the margin.
 The margins were fixed before the first gate run; changing them goes back to the reviewer of the gate.
 """
 import argparse
@@ -45,7 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CHILD = ROOT / "tests" / "heapflat_child.py"
 SHIM_C = ROOT / "tests" / "native" / "countmalloc.c"
 SOAK_MARGIN = 45_000          # bytes, |last - first| over at least 1,000,000 conversions
-EXIT_MARGIN = 192             # bytes, at exit, against the median of the 10-conversion runs
+EXIT_MARGIN = 1_700          # bytes, at exit, against the median of the 10-conversion runs
 GATE_LENGTH = 1_000_000
 DEFAULT_CONVERSIONS = 1_102_696
 SCENARIOS = ("ok", "cancel", "dstbad", "truncated")
