@@ -210,7 +210,7 @@ class HeapFlat(unittest.TestCase):
         """tests/heapflat_release.py soak under 1,000,000 conversions is an observation: exit status 3."""
         env = dict(os.environ, PYTHONPATH=str(ROOT / "src"), PYTHONDONTWRITEBYTECODE="1")
         r = subprocess.run([self.python, str(ROOT / "tests" / "heapflat_release.py"), "soak", "--conversions", "30",
-                            "--every", "10", "--scenario", "ok"], env=env, capture_output=True, text=True,
+                            "--every", "10", "--warmup", "3", "--scenario", "ok"], env=env, capture_output=True, text=True,
                            timeout=120, check=False)
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         self.assertIn("observation", r.stdout)
