@@ -106,6 +106,8 @@ def soak(args, python, shim, discs, tmp) -> bool:
             return False
         levels = [int(x) for x in line.split()[1:]]
         change = levels[-1] - levels[0]
+        step = max(1, len(levels) // 10)
+        print(f"soak {scenario}: levels every {step * args.every} conversions: {levels[::step] + [levels[-1]]}")
         verdict = "PASS" if abs(change) <= SOAK_MARGIN else "FAIL"
         kind = "gate" if args.conversions >= GATE_LENGTH else "OBSERVATION (fewer than 1,000,000 conversions)"
         print(f"soak {scenario}: {args.conversions} conversions, first {levels[0]} last {levels[-1]} "
