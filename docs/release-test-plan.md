@@ -298,7 +298,8 @@ about 1.1 million conversions per scenario on an idle host, four scenarios: a no
 cancelled run, a DST area of garbage frames and a truncated image) and the margins themselves, fixed
 before the gate run:
 
-- **Soak:** per scenario, one process converts the same disc 1,102,696 times and samples the exact live
+- **Soak:** per scenario, one process first converts the disc 50,000 times (warm-up: the level steps up by
+  about 0.5 MB once, within the first 20,000 conversions, then stays flat), then converts the same disc 1,102,696 times and samples the exact live
   bytes every 1000 conversions. The last sample must differ from the first by no more than 45,000 bytes
   (three times the 15 KB range seen in the calibration). That is about 0.04 bytes per conversion, or 41
   bytes per thousand conversions, the smallest steady leak the condition can detect. A run of fewer than

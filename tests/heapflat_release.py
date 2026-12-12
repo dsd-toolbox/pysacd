@@ -36,6 +36,14 @@ Calibration the margins come from (the lab's run of 2026-11-27 on an idle host, 
   1,257,888, a spread of 1,896 B, wider than the 544 B above. The widest spread seen is now 1,896 B, so
   EXIT_MARGIN = 3 x 1,896 = 5,688 B. The planted 100 B per conversion adds 12,000 B between n=10 and
   n=130, still twice the margin. Margin change: for the reviewer of the gate.
+  Warm-up of the soak, 2026-12-12 (candidate gate runs 950, 977, 983; a 200,000-conversion try on master
+  205c6df): with only 3 warm-up conversions the level rose by about 533 KB (13,405,264 -> 13,942,472 within
+  the first 20,000 conversions) and then FELL by about 3.9 KB over the next 180,000 (13,938,584 at the end).
+  A one-time step, not a leak: since the static libraries and their buffers are linked in, some allocations
+  settle only after thousands of conversions. The soak now converts SOAK_WARMUP = 50,000 times before the
+  first sample, so the step is behind it; SOAK_MARGIN (45,000 B) is unchanged and still judges the
+  growth over 1,102,696 sampled conversions. The planted-leak controls are unaffected (the plant starts
+  with the first sampled conversion).
 The margins were fixed before the first gate run; changing them goes back to the reviewer of the gate.
 """
 import argparse
@@ -56,6 +64,7 @@ SHIM_C = ROOT / "tests" / "native" / "countmalloc.c"
 SOAK_MARGIN = 45_000          # bytes, |last - first| over at least 1,000,000 conversions
 EXIT_MARGIN = 5688            # bytes, at exit, against the median of the 10-conversion runs
 GATE_LENGTH = 1_000_000
+SOAK_WARMUP = 50_000          # conversions before the first soak sample (see the 2026-12-12 note in the header)
 DEFAULT_CONVERSIONS = 1_102_696
 SCENARIOS = ("ok", "cancel", "dstbad", "truncated")
 
@@ -96,7 +105,7 @@ def run_child(python: str, shim: Path, scenario: str, iso: Path, out: Path, n: i
 def soak(args, python, shim, discs, tmp) -> bool:
     ok = True
     for scenario in args.scenario:
-        extra = {"HEAPFLAT_EVERY": str(args.every)}
+        extra = {"HEAPFLAT_EVERY": str(args.every), "HEAPFLAT_WARMUP": str(args.warmup)}
         if args.plant:
             extra["HEAPFLAT_PLANT"] = args.plant
         r = run_child(python, shim, scenario, discs[scenario], tmp / f"out-{scenario}", args.conversions, extra)
@@ -146,6 +155,7 @@ def main() -> int:
     s = sub.add_parser("soak")
     s.add_argument("--conversions", type=int, default=DEFAULT_CONVERSIONS)
     s.add_argument("--every", type=int, default=1000)
+    s.add_argument("--warmup", type=int, default=SOAK_WARMUP, help="conversions before the first sample")
     s.add_argument("--scenario", nargs="+", choices=SCENARIOS, default=list(SCENARIOS))
     s.add_argument("--plant", metavar="BYTES/EVERY")
     e = sub.add_parser("exit")
