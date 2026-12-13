@@ -5,7 +5,10 @@ import json
 import re
 import urllib.request
 
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib  # type: ignore[no-redef]
 
 
 def key(version: str) -> tuple[int, ...]:
