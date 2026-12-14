@@ -1,0 +1,18 @@
+# ThreadSanitizer suppressions for the libFuzzer TSan run of the candidate gate
+# (fuzz-tsan). The CI TSan job uses tests/tsan.supp, which stays as it is.
+#
+# Unlike that job, the fuzz binary links scarletbook and its Rust dependencies
+# (rayon, crossbeam) with the Rust standard library NOT built for TSan, so the
+# locks and atomics that hand heap blocks between rayon worker threads are
+# invisible to TSan. It then reports the later free, realloc or memcpy of such
+# a block as a data race (stack frames in rayon_core, crossbeam_epoch, or
+# scarletbook). Races with a frame in those crates are suppressed here; pysacd's
+# own C code is still checked, and the CI TSan job checks the Rust libraries
+# built for TSan.
+#
+# The two entries of tests/tsan.supp are repeated: TSan reads one file only.
+race:^do_fork_exec$
+race:_dl_deallocate_tls
+race:rayon_core
+race:crossbeam_epoch
+race:scarletbook
