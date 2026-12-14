@@ -27,7 +27,9 @@ SHIM_C = ROOT / "tests" / "native" / "countmalloc.c"
 FRAME = 4704 * 2            # one stereo DSD64 frame
 
 N = 100                     # conversions measured (after the warm-up), the calibrated count
-WARMUP = 3                  # conversions before the first reading: the level settles over the first 3 (measured)
+WARMUP = 20                 # conversions before the first reading: 3 were calibrated on Python 3.15.2; on 3.13 (the
+                            # candidate gate) the level still climbs 7-16 KB over conversions 3-12 and then stays flat
+                            # (candidate gate run 1106, "ok" and "truncated"), so the first reading is taken after 20
 # Margins from the calibration of 2026-11-27 (an idle host, 3 runs of N = 100 per case, head 36570ce;
 # the raw LEVELS lines are kept with the calibration record). Per case the first-to-last change
 # over the 3 runs was: ok -2688/-3784/-3656, truncated -1864/-4072/-2696, badout -1056/-968/-848,
