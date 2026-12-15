@@ -60,13 +60,16 @@ class JobsCap(unittest.TestCase):
             self.assertIn("using the maximum, 256", text)
             # a host that cannot start 256 threads (a pid limit) fails cleanly there; what must not happen is the
             # pool allocation failing, which is what 100000 workers asked for
-            self.assertNotIn("out of memory", text)
+            # (glibc's "failed to register TLS destructor: out of memory" is a thread's own allocation failing under
+            # the address-space limit, the same host limit; it is accepted below)
+            if "TLS destructor" not in text:
+                self.assertNotIn("out of memory", text)
             if r.returncode == 0:
                 self.assertEqual(len(list(out.rglob("*.dsf"))), 2)
             else:
                 # the wording differs between hosts ("cannot start 256 threads", "cannot start threads", or the
                 # C library failing a thread's own allocation under the address-space limit)
-                self.assertTrue("cannot start" in text or "thread-local data" in text, text)
+                self.assertTrue("cannot start" in text or "thread-local data" in text or "TLS destructor" in text, text)
 
 
 if __name__ == "__main__":
