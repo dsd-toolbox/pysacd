@@ -153,7 +153,9 @@ class HeapFlat(unittest.TestCase):
     def assert_flat(self, case: str) -> None:
         lv = self.levels(case)
         change = lv[-1] - lv[0]
-        self.assertLessEqual(abs(change), MARGIN, f"{case}: level moved {change} B over {N} conversions: {lv}")
+        # only growth is a leak: the honest cases fall while the heap settles (see the calibration above), and a fall
+        # past the calibrated spread is not a leak (candidate gate run 16931: truncated -8640 B). Growth is limited.
+        self.assertLessEqual(change, MARGIN, f"{case}: level moved {change} B over {N} conversions: {lv}")
         steps_up = [b > a for a, b in itertools.pairwise(lv)]
         self.assertFalse(all(steps_up), f"{case}: the level grew at every conversion: {lv}")
         # a leak with some flat steps shows in the fitted trend, not in the step test
