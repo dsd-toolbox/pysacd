@@ -207,6 +207,22 @@ class HeapFlat(unittest.TestCase):
             print(f"\nheap-flat peak {case}: min {min(pk)} max {max(pk)} B above the starting level", file=sys.stderr)
             self.assertGreater(min(pk), 0)
 
+    def test_soak_parent_keeps_only_the_tail_of_the_child_log(self):
+        """Regression (#1415): the soak parent must not hold the child's whole stderr (the dstbad scenario logs a
+        warning per bad frame; over 1.1 million conversions that was gigabytes and the kernel killed the parent)."""
+        sys.path.insert(0, str(ROOT / "tests"))
+        try:
+            import heapflat_release
+        finally:
+            sys.path.pop(0)
+        code = ("import sys\nfor i in range(200000): sys.stderr.write('warning line %d padding padding\\n' % i)\n"
+                "print('LEVELS 1')")
+        r = heapflat_release.run_bounded([self.python, "-I", "-c", code], dict(os.environ))
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("LEVELS 1", r.stdout)
+        self.assertLessEqual(len(r.stderr), heapflat_release.STDERR_TAIL)
+        self.assertIn("warning line 199999", r.stderr)
+
     def test_third_control_just_above_the_floor_fails_the_gate(self):
         """100 B per conversion, just above the floor of about 67 B, must fail the gate too."""
         with self.assertRaises(AssertionError):
