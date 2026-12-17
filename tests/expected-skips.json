@@ -155,6 +155,7 @@
       "tests.test_heap_flat.HeapFlat.test_positive_control_fails_the_gate",
       "tests.test_heap_flat.HeapFlat.test_positive_control_leak_is_seen",
       "tests.test_heap_flat.HeapFlat.test_second_control_near_the_threshold_fails_the_gate",
+      "tests.test_heap_flat.HeapFlat.test_soak_parent_keeps_only_the_tail_of_the_child_log",
       "tests.test_heap_flat.HeapFlat.test_third_control_just_above_the_floor_fails_the_gate",
       "tests.test_heap_flat.HeapFlat.test_truncated_input",
       "tests.test_heap_flat.HeapFlat.test_unwritable_output"
