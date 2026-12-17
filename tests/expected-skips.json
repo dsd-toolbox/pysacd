@@ -149,6 +149,7 @@
       "tests.test_heap_flat.HeapFlat.test_a_short_soak_is_never_a_pass",
       "tests.test_heap_flat.HeapFlat.test_cancel",
       "tests.test_heap_flat.HeapFlat.test_corrupt_audio",
+      "tests.test_heap_flat.HeapFlat.test_dst_garbage_child_keeps_stderr_small",
       "tests.test_heap_flat.HeapFlat.test_dst_garbage_frames",
       "tests.test_heap_flat.HeapFlat.test_ok",
       "tests.test_heap_flat.HeapFlat.test_peak_heap_per_input_class_is_observed",
