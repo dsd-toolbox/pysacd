@@ -99,8 +99,21 @@ static inline FILE *sc_fopen_new(const char *path, int update)
     return fp;
 }
 
+#if defined(__linux__)
+#include <sched.h>
+#endif
+
+/* The CPUs this process may run on (taskset, cpuset), else the CPUs online. */
 static inline int sc_ncpus(void)
 {
+#if defined(__linux__) && defined(CPU_COUNT)
+    cpu_set_t set;
+    if (sched_getaffinity(0, sizeof set, &set) == 0) {
+        int n = CPU_COUNT(&set);
+        if (n > 0)
+            return n;
+    }
+#endif
     return (int)sysconf(_SC_NPROCESSORS_ONLN);
 }
 

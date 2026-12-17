@@ -32,6 +32,7 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ### Fixed
 
+- On Linux the engine's default thread count is the number of CPUs the process may run on (`taskset`, cpusets), not all CPUs online.
 - The Makefile quotes `$(PYTHON)`, so building with an interpreter under a path that contains a space
   works (#229).
 - Seven of the `PINS` in `tools/lock_dev.py` were behind the lock files that Dependabot had bumped
