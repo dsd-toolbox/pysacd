@@ -93,14 +93,29 @@ def python_with_mutagen() -> str:
     raise SystemExit("no interpreter with mutagen: set HEAPFLAT_PYTHON")
 
 
+STDERR_TAIL = 64 * 1024       # bytes of the child's stderr kept: the child's log can be gigabytes (see run_bounded)
+
+
+def run_bounded(cmd: list[str], env: dict[str, str]) -> subprocess.CompletedProcess:
+    """Run cmd with its stdout captured and its stderr sent to a file, of which only the last STDERR_TAIL bytes
+    are returned. subprocess.run(capture_output=True) keeps the whole of stderr in this process: the dstbad
+    scenario logs a warning for every undecodable frame, about 20 lines per conversion, so over 1.1 million
+    conversions the parent grew by gigabytes and the kernel killed it (exit 137; the counting shim measures the
+    child only and saw a flat heap)."""
+    with tempfile.TemporaryFile() as err:
+        r = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=err, text=True, check=False)
+        size = err.seek(0, os.SEEK_END)
+        err.seek(max(0, size - STDERR_TAIL))
+        tail = err.read().decode(errors="replace")
+    return subprocess.CompletedProcess(r.args, r.returncode, r.stdout, tail)
+
+
 def run_child(python: str, shim: Path, scenario: str, iso: Path, out: Path, n: int, extra: dict[str, str]):
     env = dict(os.environ, LD_PRELOAD=str(shim), PYTHONMALLOC="malloc", PYTHONPATH=str(ROOT / "src"),
                PYTHONDONTWRITEBYTECODE="1", HEAPFLAT_WARMUP="3")
     env.update(extra)
     out.mkdir(exist_ok=True)
-    # stderr is captured in memory: the child must keep its Python-level output small (see heapflat_child.py)
-    return subprocess.run([python, str(CHILD), scenario, str(iso), str(out), str(n)], env=env,
-                          capture_output=True, text=True, check=False)
+    return run_bounded([python, str(CHILD), scenario, str(iso), str(out), str(n)], env)
 
 
 def soak(args, python, shim, discs, tmp) -> bool:
