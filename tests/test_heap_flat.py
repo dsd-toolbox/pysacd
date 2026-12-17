@@ -127,6 +127,7 @@ class HeapFlat(unittest.TestCase):
 
     outcomes: ClassVar[dict[str, dict[str, int]]] = {}
     peaks: ClassVar[dict[str, list[int]]] = {}
+    stderr_bytes: ClassVar[dict[str, int]] = {}
 
     def levels(self, case: str, n: int = N) -> list[int]:
         out = self.tmp / f"out-{case}"
@@ -148,6 +149,7 @@ class HeapFlat(unittest.TestCase):
         got = next(ln for ln in r.stdout.splitlines() if ln.startswith("OUTCOMES "))
         self.outcomes[case] = {k: int(v) for k, v in (kv.split("=") for kv in got.split()[1:])}
         self.assertEqual(len(levels), n)
+        self.stderr_bytes[case] = len(r.stderr)
         return levels
 
     def assert_flat(self, case: str) -> None:
@@ -232,6 +234,12 @@ class HeapFlat(unittest.TestCase):
 
     def test_cancel(self):
         self.assert_flat("cancel")
+
+    def test_dst_garbage_child_keeps_stderr_small(self):
+        # #1415: the soak parent holds the child's stderr in memory; the damaged-DST warnings (about 2 KB per
+        # conversion) added up to gigabytes over a soak and the kernel killed the job. The child must not pass them on.
+        self.levels("dstbad", 20)
+        self.assertLess(self.stderr_bytes["dstbad"], 4096, "the dstbad child wrote its warnings to stderr")
 
     def test_dst_garbage_frames(self):
         self.assert_flat("dstbad")
