@@ -62,7 +62,10 @@ def one() -> None:
         opts.output_dir = str(outdir / "no" / "such" / "dir" / "\0")
     outcome = "ok"
     try:
-        with contextlib.redirect_stdout(io.StringIO()):
+        # The warnings go to a buffer that is dropped each time: the parent captures this process's stderr in
+        # memory, and the dstbad case writes about 2 KB of warnings per conversion (2.4 GB over a soak; the
+        # kernel killed the soak job for it, #1415). The shim's CM_AT_EXIT line is written in C, unaffected.
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             rc = convert.convert(target, opts)
         if case in ("ok", "ok6", "longtext", "leak", "leak256", "leak100"):
             assert any(outdir.rglob("*.dsf")), "the conversion wrote nothing"
