@@ -98,6 +98,7 @@ def run_child(python: str, shim: Path, scenario: str, iso: Path, out: Path, n: i
                PYTHONDONTWRITEBYTECODE="1", HEAPFLAT_WARMUP="3")
     env.update(extra)
     out.mkdir(exist_ok=True)
+    # stderr is captured in memory: the child must keep its Python-level output small (see heapflat_child.py)
     return subprocess.run([python, str(CHILD), scenario, str(iso), str(out), str(n)], env=env,
                           capture_output=True, text=True, check=False)
 
