@@ -1,13 +1,13 @@
 {
  "comment": "SHA-256 of the engine's 24-bit PCM per case (tools/pcm_goldens.py); regenerate with `tools/pcm_goldens.py write --with-cli` when dsd2pcm.lock moves",
  "dsd2pcm": {
-  "version": "0.2.0",
-  "commit": "b7431119f17b86cc712e34ecf387935d161c9352"
+  "version": "0.2.1",
+  "commit": "af18e177d4ea6e7896f8ca040c2f535d6fef324a"
  },
  "checked_against_dsd2pcm_cli": true,
  "dsd2pcm_cli": {
-  "version": "0.2.0",
-  "commit": "b7431119f17b86cc712e34ecf387935d161c9352"
+  "version": "0.2.1",
+  "commit": "af18e177d4ea6e7896f8ca040c2f535d6fef324a"
  },
  "inputs": {
   "ff-2ch": "f012f732628aea115f90e1c68c4302a6a063e7a307040671d81ba6af3c1b1e72",
