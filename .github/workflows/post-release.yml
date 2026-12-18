@@ -1,0 +1,69 @@
+# After a release is published: install the published wheel from PyPI on macOS and Windows
+# runners and run tests/wheel_smoke.py from the tag against it (release test plan, step 1).
+# The version comes from the release tag, or from the input when run by hand.
+# Only the repository's files are used for the smoke test; the package is the one from PyPI.
+
+name: post-release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published version to test, for example 0.6.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  published-wheel:
+    name: published wheel (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    env:
+      # through the environment, not expanded into the scripts (zizmor: template-injection)
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      INPUT_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.release.tag_name || format('v{0}', inputs.version) }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # A clean environment, the wheel only (--only-binary: a source build would test something else).
+      # PyPI may need a few minutes to list a new release, so the install is retried.
+      - name: Install the published wheel
+        shell: bash
+        run: |
+          set -eu
+          tag="${RELEASE_TAG:-v$INPUT_VERSION}"
+          version="${tag#v}"
+          python -m venv "$RUNNER_TEMP/venv"
+          if [ "$RUNNER_OS" = Windows ]; then bin="$RUNNER_TEMP/venv/Scripts"; else bin="$RUNNER_TEMP/venv/bin"; fi
+          for i in 1 2 3 4 5 6; do
+            "$bin/python" -m pip install --only-binary=:all: "pysacd==$version" && break
+            test "$i" -lt 6 || { echo "pysacd==$version is not installable from PyPI"; exit 1; }
+            sleep 60
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+          "$bin/python" -m pip show pysacd
+
+      # In a folder without the checkout's src/, so the installed wheel is what runs.
+      - name: Wheel smoke test
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          set -eu
+          python -m pysacd --version
+          python tests/wheel_smoke.py

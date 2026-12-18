@@ -65,6 +65,8 @@ says which.
 | Windows 11, x86-64 | a Windows 11 VM | `pip install pysacd==VERSION`, then `tests/wheel_smoke.py` from the tag |
 | Linux aarch64 | a Fedora 44 aarch64 container (`podman run --arch arm64`, emulated on an x86-64 lab machine, or native when an aarch64 machine is available) | the whole suite on the aarch64 engine, as in [the commands below](#linux-aarch64) |
 
+The `post-release` workflow runs on every published release. It installs the published wheel from PyPI on macOS and Windows runners and runs `tests/wheel_smoke.py` from the tag. Record its run in the release notes. It does not replace the VM runs above.
+
 Not tested, and said so in the release notes: musl beyond the wheel smoke test (the only musl
 userland would be Alpine, which the project doesn't use), macOS 11 to 14, Intel Macs, i686 (no
 wheel is built).
