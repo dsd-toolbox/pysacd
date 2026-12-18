@@ -1,0 +1,1 @@
+//! Shared metadata, naming and tag code (planned; see ../INVENTORY.md).

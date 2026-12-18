@@ -1,0 +1,10 @@
+[package]
+name = "pysacd-core"
+description = "Shared metadata, naming and tag code (planned; see ../INVENTORY.md)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "GPL-2.0-or-later"
+
+[dependencies]
