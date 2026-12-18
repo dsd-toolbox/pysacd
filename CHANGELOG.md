@@ -10,6 +10,8 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-18
+
 ### Added
 
 - Salvage mode, first part (#224): `--salvage` on `pysacd convert` and `pysacd-extract`, `salvage=True`
@@ -818,7 +820,8 @@ First release on PyPI.
   MusicBrainz text before it reaches file names, tags or the terminal (see
   [security](docs/security.md)).
 
-[Unreleased]: https://github.com/dsd-toolbox/pysacd/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/dsd-toolbox/pysacd/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/dsd-toolbox/pysacd/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/dsd-toolbox/pysacd/compare/v0.5.5...v0.6.0
 [0.5.5]: https://github.com/dsd-toolbox/pysacd/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/dsd-toolbox/pysacd/compare/v0.5.3...v0.5.4

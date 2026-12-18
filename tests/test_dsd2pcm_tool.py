@@ -3,7 +3,7 @@
 - obtain(): a file whose SHA-256 isn't the pinned one, wherever it comes from; the sdist's vendored
   copy is taken before the cache and the network; only HTTPS URLs are fetched.
 - unpack_source(): members outside the archive's top folder, absolute paths, "..", hard links,
-  devices and FIFOs, and cargo configuration; symbolic links are left out, not followed.
+  devices and FIFOs, and nested cargo configuration (the top-level one is left out); symbolic links are left out, not followed.
 - repo_tree() (the command-line tool's source for tools/pcm_goldens.py): refused unless its
   library sources equal the pinned archive's.
 - cargo runs with a CARGO_HOME of its own and without the caller's rustc wrappers or flags.
@@ -127,7 +127,7 @@ class UnpackSource(unittest.TestCase):
     def test_bad_members_are_refused(self):
         for bad in [("top/../evil", "file", b"x"), ("/abs/evil", "file", b"x"), ("other/x", "file", b"x"),
                     ("top/a/../../evil", "file", b"x"), ("top/hard", "link", b"top/Cargo.toml"),
-                    ("top/fifo", "fifo", b""), ("top/dev", "chr", b""), ("top/.cargo/config.toml", "file", b"x"),
+                    ("top/fifo", "fifo", b""), ("top/dev", "chr", b""),
                     ("top/crates/x/.cargo/config.toml", "file", b"x")]:
             with self.subTest(member=bad[0], kind=bad[1]):
                 with self.assertRaises(t.FetchError):
@@ -137,6 +137,12 @@ class UnpackSource(unittest.TestCase):
                     if p.is_dir() and p.name == "out":
                         import shutil
                         shutil.rmtree(p)
+
+    def test_top_level_cargo_configuration_is_left_out(self):
+        dest = self.unpack([("top/.cargo", "dir", b""), ("top/.cargo/config.toml", "file", b"x"),
+                            ("top/ok", "file", b"y")])
+        self.assertEqual((dest / "ok").read_bytes(), b"y")
+        self.assertFalse(os.path.lexists(dest / ".cargo"))
 
     def test_symbolic_links_are_left_out(self):
         dest = self.unpack([("top/LICENSE", "sym", b"../../../../etc/passwd"), ("top/ok", "file", b"y")])

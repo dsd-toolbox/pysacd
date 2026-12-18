@@ -638,7 +638,7 @@ Every pull request runs:
   pinned tag and commit (see [the scarletbook library](#the-scarletbook-library)).
 - **zizmor**, the GitHub Actions security linter, when `.github/workflows/` changes
   (offline audits; run it locally with
-  `pipx run zizmor==1.32.0 --offline .github/workflows`).
+  `pipx run zizmor==1.33.1 --offline .github/workflows`).
 - **Dependency review**: a pull request that adds a dependency with a known high or
   critical vulnerability fails.
 - **Coverage**: the Python 3.13 leg runs the suite under coverage.py (settings in
