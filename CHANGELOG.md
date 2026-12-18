@@ -34,9 +34,10 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ### Changed
 
-- The linked scarletbook-rs library moves from 1.0.2 to 1.3.4 (same C ABI 2, nothing removed). 1.2.0 and
-  1.3.0 add reading of damaged discs, which salvage mode builds on; 1.3.3 and 1.3.4 fix functions
-  pysacd does not call.
+- The engine links scarletbook 1.3.4 (was 1.0.2) and dsd2pcm 0.2.1 (was 0.2.0): the same C ABIs, and
+  the same output (all 122 PCM golden cases are byte-identical on dsd2pcm 0.2.1). scarletbook 1.2.0
+  and later read damaged discs, which salvage mode (#224) builds on. pysacd calls none of the
+  C library's functions that 1.1.0 deprecates (PCM conversion is dsd2pcm's).
 
 ### Fixed
 

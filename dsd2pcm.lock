@@ -1,15 +1,15 @@
 {
   "comment": "dsd2pcm's C library, which pysacd links statically for PCM conversion (its precise and pysacd filters). pysacd requires dsd2pcm 0.2.0 or later ('min_version'; tools/dsd2pcm.py and the engine refuse older). tools/dsd2pcm.py builds it from the release's C library source archive ('source.archive': 'capi-src', libdsd2pcm-<version>-src.tar.gz, made from 'source.ref': a tag, or a commit before the release is tagged), checked against its SHA-256 and built offline, without the FLAC reader, so that nothing outside Rust's standard library is linked, with the pinned Rust toolchain. 'use_archives': true would take the release's C library archives instead where it has one for the target (digests in 'assets'); off until they ship without the FLAC reader and with CET marks. See docs/development.md, 'The dsd2pcm library'.",
   "repository": "dsd-toolbox/dsd2pcm-rs",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "min_version": "0.2.0",
   "abi": 1,
-  "commit": "b7431119f17b86cc712e34ecf387935d161c9352",
+  "commit": "af18e177d4ea6e7896f8ca040c2f535d6fef324a",
   "signer_workflow": ".github/workflows/release.yml",
   "source": {
-    "ref": "v0.2.0",
+    "ref": "v0.2.1",
     "archive": "capi-src",
-    "sha256": "a842ca6e0dc35380aaf7fd15f0dd6ce7310e8ffa00a74e8a109a0a58bab39e2e"
+    "sha256": "727ed81a7a4bcf443a6e9775dd0eab796a26ad8501d00fc2d135734ef790a1ab"
   },
   "use_archives": false,
   "assets": {},
