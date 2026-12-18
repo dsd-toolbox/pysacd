@@ -30,6 +30,12 @@ behaviour, and a patch version only adds or fixes. Each release on
   shim reads the live bytes after each of 100 conversions in one process, over six cases, and three
   controls that leak on purpose (4096, 256 and 100 bytes per conversion) must fail it.
 
+### Changed
+
+- The linked scarletbook-rs library moves from 1.0.2 to 1.3.4 (same C ABI 2, nothing removed). 1.2.0 and
+  1.3.0 add reading of damaged discs, which salvage mode builds on; 1.3.3 and 1.3.4 fix functions
+  pysacd does not call.
+
 ### Fixed
 
 - On Linux the engine's default thread count is the number of CPUs the process may run on (`taskset`, cpusets), not all CPUs online.
