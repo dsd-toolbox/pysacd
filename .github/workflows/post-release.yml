@@ -48,14 +48,18 @@ jobs:
           set -eu
           tag="${RELEASE_TAG:-v$INPUT_VERSION}"
           version="${tag#v}"
-          python -m venv "$RUNNER_TEMP/venv"
-          if [ "$RUNNER_OS" = Windows ]; then bin="$RUNNER_TEMP/venv/Scripts"; else bin="$RUNNER_TEMP/venv/bin"; fi
+          # RUNNER_TEMP is a Windows path (D:\a\_temp) on windows-latest: bash needs the POSIX form.
+          temp="$RUNNER_TEMP"
+          if [ "$RUNNER_OS" = Windows ]; then temp="$(cygpath -u "$RUNNER_TEMP")"; fi
+          python -m venv "$temp/venv"
+          if [ "$RUNNER_OS" = Windows ]; then bin="$temp/venv/Scripts"; else bin="$temp/venv/bin"; fi
           for i in 1 2 3 4 5 6; do
             "$bin/python" -m pip install --only-binary=:all: "pysacd==$version" && break
             test "$i" -lt 6 || { echo "pysacd==$version is not installable from PyPI"; exit 1; }
             sleep 60
           done
-          echo "$bin" >> "$GITHUB_PATH"
+          # GITHUB_PATH takes the native form of the path.
+          if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$bin" >> "$GITHUB_PATH"; else echo "$bin" >> "$GITHUB_PATH"; fi
           "$bin/python" -m pip show pysacd
 
       # In a folder without the checkout's src/, so the installed wheel is what runs.
