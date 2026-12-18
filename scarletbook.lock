@@ -1,17 +1,17 @@
 {
   "comment": "The scarletbook-rs C library pysacd links statically (#85). Every build checks the downloaded archive against these SHA-256 digests; CI also checks each one's signed build provenance (tools/scarletbook.py attest). To move to another release, see docs/development.md, 'The scarletbook library'.",
   "repository": "aclater/scarletbook-rs",
-  "version": "1.0.2",
+  "version": "1.3.4",
   "abi": 2,
-  "commit": "14b282e98d7a2471134be878a375c6eeee805ff2",
+  "commit": "274e0ba951c4e832ed7ce0e87f6b1fe533218cb5",
   "signer_workflow": ".github/workflows/release.yml",
   "assets": {
-    "aarch64-apple-darwin": "501c776a97ad1fab31eb905aa72e2f28d4273875f9fe6c22a9501420c75dd7e9",
-    "aarch64-unknown-linux-gnu": "5e3d94f027144037575cd36245c34687a453389f6eaf334a3bfb1382975ec71f",
-    "aarch64-unknown-linux-musl": "966999cc4f9cfbd05cd07bd3af12a7762e7405f5316bae0fc7beddceb3c5c4bb",
-    "x86_64-apple-darwin": "fbdbd85f763c56d816744c1289fe4eda6c8c67417c821aff63a008b3a5566ec1",
-    "x86_64-pc-windows-gnu": "98b4636fbdd55ea0e3471afc54c1cb56c25c389c0f512b4752ca1d910ece1b2c",
-    "x86_64-unknown-linux-gnu": "2f74e7bd7c5d1f78430974eac7b012550a382cab2e0a97d29a56593ff475c002",
-    "x86_64-unknown-linux-musl": "f25a3a398e30eae5d7b554a41e6c17e0f2011ea9433afea5cb6a9357492351e6"
+    "aarch64-apple-darwin": "135fed2123474840ae8ac1ae1a5df496819d760c8df03d1906d3a4f3e0785348",
+    "aarch64-unknown-linux-gnu": "71f8a30d854af64bbe37d41e89d54c307da7522a428d9e2a83a7804c2fd5e952",
+    "aarch64-unknown-linux-musl": "b974444dca851eaec67320e5a099a6896f26a33091f501d0800fd46809403906",
+    "x86_64-apple-darwin": "97cca51f7b12eeb0dc32e671306b9c18e5425ae5e69ee05cbcfbc2c164cbf9c1",
+    "x86_64-pc-windows-gnu": "4c5c509437cce83ef64221b1f3801a61f167e4a5f2f69269acf1cd9f2da5a177",
+    "x86_64-unknown-linux-gnu": "438db0a0d6656dc649e6604af2eb90821b40f2dbb57c7144fbe6e65924dd883c",
+    "x86_64-unknown-linux-musl": "84eb16ec4707bb8104e12e5de8a0f1545231a6af3690662f32a7a649b8665d4a"
   }
 }

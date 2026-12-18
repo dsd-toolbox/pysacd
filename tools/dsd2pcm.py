@@ -303,6 +303,8 @@ def unpack_source(tarball: Path, top: str, dest: Path) -> None:
             parts = Path(m.name).parts
             if not parts or parts[0] != top or ".." in parts or Path(m.name).is_absolute():
                 raise FetchError(f"{tarball.name}: unexpected member {m.name!r}")
+            if parts[1:2] == (".cargo",):   # the tree's own cargo settings (scarletbook-rs 1.3: a
+                continue                    # mutation-test profile) are left out, never read
             if ".cargo" in parts:       # cargo would read a config.toml in the tree
                 raise FetchError(f"{tarball.name}: unexpected cargo configuration {m.name!r}")
             if m.isfile() or m.isdir():

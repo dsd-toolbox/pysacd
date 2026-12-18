@@ -11,9 +11,9 @@
     }
   },
   "scarletbook": {
-    "version": "1.0.2",
-    "url": "https://github.com/aclater/scarletbook-rs/archive/refs/tags/v1.0.2.tar.gz",
-    "top": "scarletbook-rs-1.0.2",
-    "sha256": "8e69177d9af5a3ce1adbbe82eaad6fa03f15b1c03550dafd949d1a3cd6d0c82c"
+    "version": "1.3.4",
+    "url": "https://github.com/aclater/scarletbook-rs/archive/refs/tags/v1.3.4.tar.gz",
+    "top": "scarletbook-rs-1.3.4",
+    "sha256": "bcecc810ce562e78596529fd4d30f06e8c42dc743f2831a95fca02745ce16c6c"
   }
 }
