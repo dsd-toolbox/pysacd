@@ -61,9 +61,9 @@ class RustAgainstPython(unittest.TestCase):
         assert _bin is not None
         with PS3Simulator(self.iso, "127.0.0.1", 0) as s:
             out = os.path.join(self.tmp, "copy.iso")
-            r = subprocess.run([str(_bin / "pysacd-remote"), "fetch", "%s:%d" % s.address, out, "--json"],
+            r = subprocess.run([str(_bin / "pysacd-remote"), "fetch", "{}:{}".format(*s.address), out, "--json"],
                                capture_output=True, text=True, timeout=120, check=True)
-            self.assertEqual(subprocess.run([str(_bin / "pysacd-remote"), "size", "%s:%d" % s.address],
+            self.assertEqual(subprocess.run([str(_bin / "pysacd-remote"), "size", "{}:{}".format(*s.address)],
                                             capture_output=True, text=True, timeout=60, check=True).stdout.strip(),
                              str(TOTAL))
         with open(out, "rb") as f:
@@ -76,7 +76,7 @@ class RustAgainstPython(unittest.TestCase):
         assert _bin is not None
         with PS3Simulator(self.iso, "127.0.0.1", 0) as s:
             out = os.path.join(self.tmp, "ranges.iso")
-            subprocess.run([str(_bin / "pysacd-remote"), "fetch", "%s:%d" % s.address, out,
+            subprocess.run([str(_bin / "pysacd-remote"), "fetch", "{}:{}".format(*s.address), out,
                             "--range", "0:600", "--range", "1001:2600"], capture_output=True, timeout=120, check=True)
         with open(out, "rb") as f:
             got = f.read()
@@ -87,9 +87,9 @@ class RustAgainstPython(unittest.TestCase):
     def test_rust_client_reports_a_failure_as_json(self):
         assert _bin is not None
         with PS3Simulator(self.iso, "127.0.0.1", 0, no_disc=True) as s:
-            r = subprocess.run([str(_bin / "pysacd-remote"), "fetch", "%s:%d" % s.address,
+            r = subprocess.run([str(_bin / "pysacd-remote"), "fetch", "{}:{}".format(*s.address),
                                 os.path.join(self.tmp, "none.iso"), "--json"],
-                               capture_output=True, text=True, timeout=60)
+                               capture_output=True, text=True, timeout=60, check=False)
         self.assertEqual(r.returncode, 1)
         last = json.loads(r.stdout.splitlines()[-1])
         self.assertEqual((last["stage"], last["kind"]), ("error", "server"))
@@ -130,7 +130,7 @@ class GoldenTranscripts(unittest.TestCase):
         # The recorded bytes of the Python client: if remote.py changes what it sends, the Rust
         # client must follow, so the files are regenerated on purpose (tools/remote_golden.py).
         r = subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "remote_golden.py"), "--check"],
-                           capture_output=True, text=True, timeout=300, env={**os.environ, "PYTHONPATH": ""})
+                           capture_output=True, text=True, timeout=300, check=False, env={**os.environ, "PYTHONPATH": ""})
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
 
 

@@ -27,8 +27,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from pysacd import remote  # noqa: E402
-from pysacd.remote import (  # noqa: E402
+from pysacd import remote
+from pysacd.remote import (
     MAX_DISC_SECTORS,
     REQ_READ,
     RESP_READ,
@@ -62,7 +62,7 @@ class _Area:
 
 
 class _Disc:
-    areas = [_Area()]
+    areas = (_Area(),)
 
 
 class FakeImage:
