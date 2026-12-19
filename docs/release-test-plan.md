@@ -225,7 +225,7 @@ PYTHONPATH=src:tests python3 fuzz/make_seeds.py build/fuzz-seeds
 mkdir -p build/fuzz-corpus/engine build/fuzz-tmp
 TMPDIR=build/fuzz-tmp build/fuzz_engine -max_len=4194304 -jobs=2 -workers=2 -rss_limit_mb=1500 -timeout=60 \
   -max_total_time=1800 build/fuzz-corpus/engine build/fuzz-seeds/engine fuzz/regressions/fuzz_engine
-# TSan needs the Rust libraries built for TSan too (pinned nightly, rust-tsan.lock); the checkout is at /home/user/pysacd here, use your own path
+# TSan needs the Rust libraries built for TSan too (pinned nightly, rust-tsan.lock); run it from the root of your checkout
 python3 -I tools/rust_tsan.py toolchain --dest build/tsan-rust-toolchain
 PATH=build/tsan-rust-toolchain/bin:~/.cargo/bin:/usr/local/bin:/usr/bin:/bin python3 -I tools/rust_tsan.py build --dest build/tsan-rust
 rm -f build/fuzz_engine && make FUZZ_SAN=thread SCARLETBOOK_DIR=build/tsan-rust/scarletbook \
