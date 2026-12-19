@@ -1,0 +1,22 @@
+[package]
+name = "pysacd-remote"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.83"
+description = "SACD Ripper (PS3, TCP port 2002) client and simulator: a Rust port of pysacd's remote.py"
+license = "GPL-2.0-or-later"
+publish = false
+
+[lib]
+name = "pysacd_remote"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ps3sim"
+path = "src/bin/ps3sim.rs"
+
+[[bin]]
+name = "pysacd-remote"
+path = "src/bin/pysacd-remote.rs"
+
+[dependencies]
