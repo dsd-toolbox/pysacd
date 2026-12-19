@@ -227,7 +227,7 @@ TMPDIR=build/fuzz-tmp build/fuzz_engine -max_len=4194304 -jobs=2 -workers=2 -rss
   -max_total_time=1800 build/fuzz-corpus/engine build/fuzz-seeds/engine fuzz/regressions/fuzz_engine
 # TSan needs the Rust libraries built for TSan too (pinned nightly, rust-tsan.lock); the checkout is at /home/user/pysacd here, use your own path
 python3 -I tools/rust_tsan.py toolchain --dest build/tsan-rust-toolchain
-PATH=/home/user/pysacd/build/tsan-rust-toolchain/bin:/usr/local/bin:/usr/bin:/bin python3 -I tools/rust_tsan.py build --dest build/tsan-rust
+PATH=build/tsan-rust-toolchain/bin:~/.cargo/bin:/usr/local/bin:/usr/bin:/bin python3 -I tools/rust_tsan.py build --dest build/tsan-rust
 rm -f build/fuzz_engine && make FUZZ_SAN=thread SCARLETBOOK_DIR=build/tsan-rust/scarletbook \
   DSD2PCM_DIR=build/tsan-rust/dsd2pcm fuzz
 TMPDIR=build/fuzz-tmp build/fuzz_engine -max_len=4194304 -timeout=60 \
