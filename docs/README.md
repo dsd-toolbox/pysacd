@@ -103,6 +103,12 @@ The documentation is licensed [CC BY 4.0](../licenses/CC-BY-4.0.txt), except for
   - [Testing without a PS3](development.md#testing-without-a-ps3)
   - [Packaging and releases](development.md#packaging-and-releases)
   - [CI speed](development.md#ci-speed)
+- **[CI layout](ci.md)**: what runs pre-merge, post-merge and nightly, sharding, and rules for new jobs.
+  - [What runs where](ci.md#what-runs-where)
+  - [Why ClusterFuzzLite is deferred](ci.md#why-clusterfuzzlite-is-deferred)
+  - [Sharding and docs-only skipping](ci.md#sharding-and-docs-only-skipping)
+  - [Post-merge failures](ci.md#post-merge-failures)
+  - [Rule for new CI jobs](ci.md#rule-for-new-ci-jobs)
 - **[Release test plan](release-test-plan.md)**: what every release is tested with, and its sign-off.
   - [How to use this plan](release-test-plan.md#how-to-use-this-plan)
   - [1. The suite on every platform](release-test-plan.md#1-the-suite-on-every-platform)

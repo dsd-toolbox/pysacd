@@ -1,5 +1,6 @@
-# Build and test the engine on macOS and Windows (#8), which ci.yml doesn't cover.
-# Runs when code or tests change, and weekly. (Free on the public repository.)
+# Build and test the engine on macOS, Windows and Linux ARM64 (#8), which ci.yml doesn't cover.
+# Runs on push to master (post-merge), nightly, manual dispatch, and pull requests touching code
+# or tests. (Free on the public repository.)
 
 name: portability
 
@@ -8,21 +9,71 @@ on:
     paths: ["csrc/**", "Makefile", "setup.py", "src/**", "tests/**", "fuzz/**", "scarletbook.lock",
             "tools/scarletbook.py", "dsd2pcm.lock", "tools/dsd2pcm.py", "tools/pcm_vectors/**",
             ".github/workflows/portability.yml"]
+  push:
+    branches: [master]
   schedule:
-    - cron: "41 4 * * 1"
+    - cron: "41 4 * * *"  # nightly
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # a new push supersedes the old PR run; main runs finish
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # a new push supersedes the old PR run; master runs finish
 
 permissions:
   contents: read
 
 jobs:
+  linux-arm64:
+    name: tests (ubuntu-24.04-arm)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Cache pip and cargo downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+            ${{ runner.temp }}/cargo-home/registry
+            ${{ runner.temp }}/cargo-home/git
+          key: linux-arm64-py3.13-${{ hashFiles('requirements-dev.txt', 'dsd2pcm.lock') }}
+          restore-keys: linux-arm64-py3.13-
+
+      - name: Rust, pinned in dsd2pcm.lock (builds the dsd2pcm library)
+        run: |
+          python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+          echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
+
+      - name: Install
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libflac-dev pkg-config
+          pip install --require-hashes -r requirements-dev.txt     # hash-locked (#14)
+          pip install --no-deps --no-build-isolation -e .
+
+      - name: Build the engine (warnings are errors)
+        run: |
+          make clean
+          make PORTABLE=1 CFLAGS="-O2 -Werror"
+          make test-tools
+          python -m pysacd --version
+
+      - name: Tests
+        env:
+          PYSACD_TEST_MEMORY_MB: "4096"
+        run: PYTHONPATH=src pytest -q tests
+
   macos:
     name: tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -36,8 +87,20 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Cache pip and cargo downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/pip
+            ${{ runner.temp }}/cargo-home/registry
+            ${{ runner.temp }}/cargo-home/git
+          key: macos-py3.13-${{ hashFiles('requirements-dev.txt', 'dsd2pcm.lock') }}
+          restore-keys: macos-py3.13-
+
       - name: Rust, pinned in dsd2pcm.lock (builds the dsd2pcm library)
-        run: python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+        run: |
+          python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+          echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
 
       - name: Install
         run: |
@@ -60,6 +123,7 @@ jobs:
     # under the regular python.org-style CPython that users have.
     name: tests (windows-latest)
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -68,6 +132,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
+
+      - name: Cache pip downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~\AppData\Local\pip\Cache
+          key: windows-py3.13-${{ hashFiles('requirements-test.txt') }}
+          restore-keys: windows-py3.13-
 
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2.34.0
         id: msys2

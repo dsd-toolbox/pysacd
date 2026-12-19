@@ -922,7 +922,14 @@ run for 0.5.1, except where marked.
 
 ## CI speed
 
-A pull request's checks finish in about 3 min, and a new push cancels the superseded run (`concurrency`; master runs are never cancelled). The test matrix caches pip downloads. Every required check runs on every pull request: none is path-filtered at the workflow level, because a skipped required check stays pending and blocks the merge. Keep new jobs short, and put slow, rarely-failing ones on master, tags or a schedule. The informational `benchmark` job is path-filtered, because it is never required.
+Pre-merge checks target under 10 minutes by running one Python interpreter (3.13), ASan + UBSan,
+LSan + valgrind, a short 120 s libFuzzer run and offline docs checks; docs-only pull requests skip
+the code jobs via `tools/ci_changes.py` (fail-closed). The full portable matrix—Python 3.10 to 3.15,
+sharded ASan + UBSan (2 shards), sharded TSan (3 shards), the `sacd_extract` oracle, macOS, Windows
+and Linux ARM64 portability, and nightly libFuzzer—runs post-merge on `master` and nightly on GitHub
+Actions with cached pip and cargo downloads and explicit timeouts. `concurrency` cancels superseded
+pull-request runs only; `master` runs always finish. See [CI layout](ci.md) for the full table and
+the rules for adding new jobs.
 
 ## See also
 

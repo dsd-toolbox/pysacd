@@ -1,14 +1,20 @@
-# CI: lint, type-check, build the C engine and run the tests.
+# CI: lint, type-check, build the C engine and run the full portable test matrix.
+# Runs on push to master (post-merge), nightly, manual dispatch, and pull requests.
+# ASan+UBSan and TSan are sharded by test file (tools/shard_tests.py) with merged
+# skip checks (tools/check_skips.py). See docs/ci.md.
 name: ci
 
 on:
   pull_request:
   push:
     branches: [master]
+  schedule:
+    - cron: "37 2 * * *"  # nightly
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # a new push supersedes the old PR run; main runs finish
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # a new push supersedes the old PR run; master runs finish
 
 permissions:
   contents: read
@@ -17,6 +23,7 @@ jobs:
   lint-and-test:
     name: lint + tests (${{ matrix.python }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write   # Codecov upload with GitHub's OIDC token: no stored secret
@@ -49,16 +56,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: The checkout to the build user
+      - name: Cache pip and cargo downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/pip-cache
+            ${{ runner.temp }}/cargo-home/registry
+            ${{ runner.temp }}/cargo-home/git
+          key: linux-py${{ matrix.python }}-${{ hashFiles('requirements-dev.txt', 'dsd2pcm.lock') }}
+          restore-keys: |
+            linux-py${{ matrix.python }}-
+            linux-
+      - name: The checkout and cache to the build user
         shell: bash
-        run: chown -R ci "$GITHUB_WORKSPACE"
+        run: |
+          mkdir -p "$RUNNER_TEMP/pip-cache" "$RUNNER_TEMP/cargo-home"
+          chown -R ci "$GITHUB_WORKSPACE" "$RUNNER_TEMP/pip-cache" "$RUNNER_TEMP/cargo-home"
+          echo "PIP_CACHE_DIR=$RUNNER_TEMP/pip-cache" >> "$GITHUB_ENV"
 
       - name: Rust, pinned in dsd2pcm.lock (builds the dsd2pcm library)
         shell: bash
         run: |
           python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
-          mkdir -p "$RUNNER_TEMP/cargo-home"
-          chown ci "$RUNNER_TEMP/cargo-home"
           echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
 
       - name: Install build and dev dependencies
@@ -137,9 +156,14 @@ jobs:
 
   sanitizers:
     # The engine parses untrusted disc images: run the whole suite under
-    # AddressSanitizer + UndefinedBehaviorSanitizer.
-    name: tests under ASan + UBSan
+    # AddressSanitizer + UndefinedBehaviorSanitizer, sharded by test file.
+    name: tests under ASan + UBSan (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     container:
       # Fedora 44, pinned by digest: the build and the tests run in Red Hat-derived userland;
       # the runner (Ubuntu, GitHub's only hosted Linux) only hosts the container.
@@ -164,16 +188,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: The checkout to the build user
+      - name: Cache pip and cargo downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/pip-cache
+            ${{ runner.temp }}/cargo-home/registry
+            ${{ runner.temp }}/cargo-home/git
+          key: linux-py3.13-${{ hashFiles('requirements-dev.txt', 'dsd2pcm.lock') }}
+          restore-keys: |
+            linux-py3.13-
+            linux-
+      - name: The checkout and cache to the build user
         shell: bash
-        run: chown -R ci "$GITHUB_WORKSPACE"
+        run: |
+          mkdir -p "$RUNNER_TEMP/pip-cache" "$RUNNER_TEMP/cargo-home"
+          chown -R ci "$GITHUB_WORKSPACE" "$RUNNER_TEMP/pip-cache" "$RUNNER_TEMP/cargo-home"
+          echo "PIP_CACHE_DIR=$RUNNER_TEMP/pip-cache" >> "$GITHUB_ENV"
 
       - name: Rust, pinned in dsd2pcm.lock (builds the dsd2pcm library)
         shell: bash
         run: |
           python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
-          mkdir -p "$RUNNER_TEMP/cargo-home"
-          chown ci "$RUNNER_TEMP/cargo-home"
           echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
 
       - name: Install
@@ -190,9 +226,11 @@ jobs:
           make PORTABLE=1 HARDEN=0 CFLAGS="$SAN"
           make test-tools CFLAGS="$SAN"
 
-      - name: Tests
+      - name: Tests (shard ${{ matrix.shard }}/2)
         # Python itself isn't instrumented: preload the runtimes and skip
         # leak checks (the interpreter keeps memory until exit).
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           # the runtimes themselves: Fedora's unversioned libasan.so and libubsan.so are linker scripts
           export LD_PRELOAD="$(gcc -print-file-name=libasan.so.8):$(gcc -print-file-name=libubsan.so.1)"
@@ -200,17 +238,42 @@ jobs:
           export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
           # tests/test_fuzz_engine.py builds the C fuzz harnesses with these flags too
           export PYSACD_FUZZ_CFLAGS="$SAN"
-          export PYSACD_TEST_REPORT="$RUNNER_TEMP/test-report.json"
-          PYTHONPATH=src python -m pytest -q tests
+          export PYSACD_TEST_REPORT="$RUNNER_TEMP/test-report-$SHARD.json"
+          mapfile -t test_files < <(python3 -I tools/shard_tests.py list --shard "$SHARD" --total 2)
+          PYTHONPATH=src python -m pytest -q "${test_files[@]}"
 
-      - name: Only the expected tests skipped
-        run: python3 -I tools/check_skips.py --job asan "$RUNNER_TEMP/test-report.json"
+      - name: Upload shard skip report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: asan-report-${{ matrix.shard }}
+          path: ${{ runner.temp }}/test-report-${{ matrix.shard }}.json
+          retention-days: 7
+
+  sanitizers-skips:
+    name: ASan + UBSan expected skips
+    needs: [sanitizers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: asan-report-*
+          path: ${{ runner.temp }}/asan-reports
+          merge-multiple: true
+      - name: Merge shard reports and check skips
+        run: |
+          python3 -I tools/shard_tests.py merge --out "$RUNNER_TEMP/asan-merged.json" "$RUNNER_TEMP"/asan-reports/test-report-*.json
+          python3 -I tools/check_skips.py --job asan "$RUNNER_TEMP/asan-merged.json"
 
   leaks:
     # The ASan job can't look for leaks, because Python itself reports them at exit. This drives
     # the engine and the scarletbook library from C instead (#122; docs/development.md, "CI").
     name: engine leak check (LSan, memcheck)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container:
       # Fedora 44, pinned by digest: the build and the tests run in Red Hat-derived userland;
       # the runner (Ubuntu, GitHub's only hosted Linux) only hosts the container. LeakSanitizer stops the threads with ptrace.
@@ -232,9 +295,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - name: Cache pip and cargo downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/pip-cache
+            ${{ runner.temp }}/cargo-home/registry
+            ${{ runner.temp }}/cargo-home/git
+          key: linux-py3.13-${{ hashFiles('requirements-dev.txt', 'dsd2pcm.lock') }}
+          restore-keys: |
+            linux-py3.13-
+            linux-
 
       - name: Rust, pinned in dsd2pcm.lock (builds the dsd2pcm library)
-        run: python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+        run: |
+          python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+          echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
+          echo "PIP_CACHE_DIR=$RUNNER_TEMP/pip-cache" >> "$GITHUB_ENV"
 
       - name: Install
         run: |
@@ -249,9 +326,14 @@ jobs:
 
   tsan:
     # The engine hands batches between its reader, worker and writer threads: run the suite
-    # under ThreadSanitizer too (#14).
-    name: tests under TSan
+    # under ThreadSanitizer too (#14), sharded by test file into 3 jobs of well under 15 min each.
+    name: tests under TSan (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -261,8 +343,22 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Cache pip and cargo downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+            ${{ runner.temp }}/cargo-home/registry
+            ${{ runner.temp }}/cargo-home/git
+          key: ubuntu-tsan-py3.13-${{ hashFiles('requirements-dev.txt', 'rust-tsan.lock') }}
+          restore-keys: |
+            ubuntu-tsan-py3.13-
+            ubuntu-
+
       - name: Rust nightly, pinned in rust-tsan.lock (builds the Rust libraries for TSan)
-        run: python3 -I tools/rust_tsan.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+        run: |
+          python3 -I tools/rust_tsan.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+          echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
 
       - name: Install
         run: |
@@ -285,9 +381,11 @@ jobs:
           make PORTABLE=1 HARDEN=0 CFLAGS="$SAN"
           make test-tools CFLAGS="$SAN"
 
-      - name: Tests
+      - name: Tests (shard ${{ matrix.shard }}/3)
         # TSan's shadow memory needs a smaller ASLR range than recent kernels default to.
         # Python isn't instrumented, so the runtime is preloaded.
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           sudo sysctl -w vm.mmap_rnd_bits=28
           export LD_PRELOAD="$(gcc -print-file-name=libtsan.so.2)"   # the runtime, not the linker script
@@ -300,12 +398,35 @@ jobs:
           # tests/test_fuzz_engine.py builds the C fuzz harness with TSan too: its seeds cancel runs
           # from other threads and run 1 to 20 threads (#157)
           export PYSACD_FUZZ_CFLAGS="$SAN"
-          export PYSACD_TEST_REPORT="$RUNNER_TEMP/test-report.json"
-          PYTHONPATH=src python -m pytest -v tests || { cat "$RUNNER_TEMP"/tsan* 2>/dev/null; exit 1; }
+          export PYSACD_TEST_REPORT="$RUNNER_TEMP/test-report-$SHARD.json"
+          mapfile -t test_files < <(python3 -I tools/shard_tests.py list --shard "$SHARD" --total 3)
+          PYTHONPATH=src python -m pytest -v "${test_files[@]}" || { cat "$RUNNER_TEMP"/tsan* 2>/dev/null; exit 1; }
 
-      - name: Only the expected tests skipped
-        # Without the runtime the engine doesn't load and its tests would skip: this catches that.
-        run: python3 -I tools/check_skips.py --job tsan "$RUNNER_TEMP/test-report.json"
+      - name: Upload shard skip report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: tsan-report-${{ matrix.shard }}
+          path: ${{ runner.temp }}/test-report-${{ matrix.shard }}.json
+          retention-days: 7
+
+  tsan-skips:
+    name: TSan expected skips
+    needs: [tsan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: tsan-report-*
+          path: ${{ runner.temp }}/tsan-reports
+          merge-multiple: true
+      - name: Merge shard reports and check skips
+        run: |
+          python3 -I tools/shard_tests.py merge --out "$RUNNER_TEMP/tsan-merged.json" "$RUNNER_TEMP"/tsan-reports/test-report-*.json
+          python3 -I tools/check_skips.py --job tsan "$RUNNER_TEMP/tsan-merged.json"
 
   oracle:
     # Build the real sacd_extract from a pinned sacd-ripper commit and run the tests that compare
@@ -315,6 +436,7 @@ jobs:
     # runner, never in the repository.
     name: compare with sacd_extract
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       SACD_RIPPER_REPO: https://github.com/sacd-ripper/sacd-ripper.git
       SACD_RIPPER_COMMIT: a3d981c935c3224217e2842cd492f9351106c81e
@@ -345,16 +467,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: The checkout to the build user
+      - name: Cache pip and cargo downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/pip-cache
+            ${{ runner.temp }}/cargo-home/registry
+            ${{ runner.temp }}/cargo-home/git
+          key: linux-py3.13-${{ hashFiles('requirements-dev.txt', 'dsd2pcm.lock') }}
+          restore-keys: |
+            linux-py3.13-
+            linux-
+      - name: The checkout and cache to the build user
         shell: bash
-        run: chown -R ci "$GITHUB_WORKSPACE"
+        run: |
+          mkdir -p "$RUNNER_TEMP/pip-cache" "$RUNNER_TEMP/cargo-home"
+          chown -R ci "$GITHUB_WORKSPACE" "$RUNNER_TEMP/pip-cache" "$RUNNER_TEMP/cargo-home"
+          echo "PIP_CACHE_DIR=$RUNNER_TEMP/pip-cache" >> "$GITHUB_ENV"
 
       - name: Rust, pinned in dsd2pcm.lock (builds the dsd2pcm library)
         shell: bash
         run: |
           python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
-          mkdir -p "$RUNNER_TEMP/cargo-home"
-          chown ci "$RUNNER_TEMP/cargo-home"
           echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
 
       - name: Install
@@ -385,18 +519,18 @@ jobs:
           export PYSACD_TEST_ISO PYSACD_TEST_REPORT="$RUNNER_TEMP/test-report.json"
           PYTHONPATH=src:tests python -m pytest -q tests/test_dst_full.py tests/test_sbcompat.py tests/test_names.py \
             tests/test_disc_collisions.py tests/test_extract_tree.py tests/test_remote.py tests/test_toc.py
-           
 
       - name: Only the expected tests skipped
         run: python3 -I tools/check_skips.py --job oracle "$RUNNER_TEMP/test-report.json"
 
   scarletbook:
     # The engine links the scarletbook-rs C library pinned in scarletbook.lock (#85); every build
-    # checks its download against the SHA-256 pinned there. This checks the pins themselves: each
+    # checks its download against the pinned SHA-256 pinned there. This checks the pins themselves: each
     # archive must carry a signed build provenance attestation from scarletbook-rs's release
     # workflow, for the pinned tag and commit. A pin that isn't an attested release fails here.
     name: scarletbook provenance
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -414,6 +548,7 @@ jobs:
     # also each pinned C library archive's attestation.
     name: dsd2pcm provenance
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -429,6 +564,7 @@ jobs:
     # pyproject.toml and scarletbook.lock: a short list of known sentences (tools/check_doc_versions.py).
     name: docs match the versions
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     container:
       # UBI 10 (ubi10/ubi 10.3), pinned by digest; its python3 (3.12) is all the check needs.
       image: registry.access.redhat.com/ubi10/ubi@sha256:1e9193f051ac70582821c8a941325c5053488c54c75cd0c31b577d871ac29dba
@@ -449,6 +585,7 @@ jobs:
     # they never appear in the repository themselves.
     name: no private names
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     container:
       # UBI 10 (ubi10/ubi 10.3), pinned by digest.
       image: registry.access.redhat.com/ubi10/ubi@sha256:1e9193f051ac70582821c8a941325c5053488c54c75cd0c31b577d871ac29dba
