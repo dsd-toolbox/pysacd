@@ -225,11 +225,11 @@ PYTHONPATH=src:tests python3 fuzz/make_seeds.py build/fuzz-seeds
 mkdir -p build/fuzz-corpus/engine build/fuzz-tmp
 TMPDIR=build/fuzz-tmp build/fuzz_engine -max_len=4194304 -jobs=2 -workers=2 -rss_limit_mb=1500 -timeout=60 \
   -max_total_time=1800 build/fuzz-corpus/engine build/fuzz-seeds/engine fuzz/regressions/fuzz_engine
-# TSan needs the Rust libraries built for TSan too (pinned nightly, rust-tsan.lock)
+# TSan needs the Rust libraries built for TSan too (pinned nightly, rust-tsan.lock); the checkout is at /home/user/pysacd here, use your own path
 python3 -I tools/rust_tsan.py toolchain --dest build/tsan-rust-toolchain
-PATH="$PWD/build/tsan-rust-toolchain/bin:$PATH" python3 -I tools/rust_tsan.py build --dest build/tsan-rust
-rm -f build/fuzz_engine && make FUZZ_SAN=thread SCARLETBOOK_DIR="$PWD/build/tsan-rust/scarletbook" \
-  DSD2PCM_DIR="$PWD/build/tsan-rust/dsd2pcm" fuzz
+PATH=/home/user/pysacd/build/tsan-rust-toolchain/bin:/usr/local/bin:/usr/bin:/bin python3 -I tools/rust_tsan.py build --dest build/tsan-rust
+rm -f build/fuzz_engine && make FUZZ_SAN=thread SCARLETBOOK_DIR=build/tsan-rust/scarletbook \
+  DSD2PCM_DIR=build/tsan-rust/dsd2pcm fuzz
 TMPDIR=build/fuzz-tmp build/fuzz_engine -max_len=4194304 -timeout=60 \
   -max_total_time=600 build/fuzz-corpus/engine build/fuzz-seeds/engine
 # The TSan build left TSan-instrumented objects in build/; remove them so step 4 and later builds relink the normal libraries
