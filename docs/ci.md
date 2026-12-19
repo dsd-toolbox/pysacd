@@ -14,8 +14,8 @@ candidates still run the full release test plan before a tag is cut.
 
 | Check | Pre-merge | Post-merge (`master`) | Nightly | Why |
 | --- | --- | --- | --- | --- |
-| Changed-files classifier (`tools/ci_changes.py`) | Yes | Yes | No | Fail-closed; skips code jobs on docs-only pull requests. |
-| Offline docs checks (`check_doc_versions.py`, `docs_index.py --check`, `docs_commands.py list`) | Yes | Yes | Yes | Fast (about 1 min); catches broken links, headings and version claims. |
+| Changed-files classifier (`tools/ci_changes.py`) | Yes | No | No | Fail-closed (a changed symlink or other non-regular file counts as code); skips code jobs on docs-only pull requests, on the lab only. |
+| Offline docs checks (`check_doc_versions.py`, `docs_index.py --check`, `docs_commands.py list`, `tests/test_readme_quickstart.py`) | Yes | Yes | Yes | Fast (about 1 min); catches broken links, headings and version claims. |
 | `ruff`, `mypy`, build `-Werror` (with and without libFLAC), CET mark check, `pytest` (Python 3.13), skip check | Yes | Yes | Yes | Core fast pre-merge gate (about 4.6 min on one interpreter). |
 | ASan + UBSan test suite and skip check | Yes (single run) | Yes (2 shards + merged skip check) | Yes | Memory-safety check for untrusted disc parsing; sharded on GitHub Actions to keep each job short. |
 | LSan + valgrind memcheck (`scripts/leak-check.sh`) | Yes | Yes | Yes | Fast (about 1.6 min); Python keeps allocations until exit so leak checks drive C directly. |
@@ -55,7 +55,8 @@ Python/Atheris fuzz targets are added.
 - **Classifier trust:** the changes job runs the base branch's copy of `tools/ci_changes.py`, and a failed changes job fails `asan` and `leaks` (they run with `if: always()`). Both tools are in `.forgejo/reviewed-paths`.
 - **Docs-only skipping (`tools/ci_changes.py`):** Strictly allowlists Markdown files at the root or
   under `docs/`, `docs/assets/`, `CITATION.cff`, `COPYING` and `licenses/`. Anything else—or any
-  missing base SHA, zero SHA, empty diff or git error—fails closed and runs code jobs.
+  missing base SHA, zero SHA, empty diff, git error or any changed file whose mode is not a regular file (a symlink, a submodule)—fails closed and runs code jobs.
+- **Action pins:** `actions/upload-artifact` is pinned at two commits on purpose. `.github/workflows` uses v7.0.2 (`cf430e03...`). `.forgejo/workflows/candidate-gate.yml` uses v3.2.1 (`ff15f030...`), the last major the Forgejo runner's artifact service supports; v4 and later need GitHub's own artifact backend. Move the lab pins when the runner supports v4 or later.
 - **Required check names:** Step-level guards keep required check names reporting on docs-only pull
   requests while skipping heavy build and test steps. When repository rules move to one aggregator
   check, those can become job-level `if:` conditions.

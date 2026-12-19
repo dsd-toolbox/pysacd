@@ -43,19 +43,44 @@ def requires_code_ci(paths: list[str]) -> bool:
     return any(not is_doc_path(p) for p in paths)
 
 
+REGULAR_MODES = frozenset({"000000", "100644", "100755"})
+
+
+def parse_raw(output: str) -> list[str] | None:
+    """Parse ``git diff --raw -z --no-renames`` output into paths.
+
+    Returns None (fail closed) on malformed output or any non-regular file
+    mode, such as a symlink (120000) or submodule (160000), on either side.
+    """
+    fields = output.split("\0")
+    if fields and fields[-1] == "":
+        fields.pop()
+    if len(fields) % 2:
+        return None
+    paths: list[str] = []
+    for meta, path in zip(fields[0::2], fields[1::2]):
+        parts = meta.lstrip(":").split()
+        if len(parts) < 5 or not path:
+            return None
+        if parts[0] not in REGULAR_MODES or parts[1] not in REGULAR_MODES:
+            return None
+        paths.append(path)
+    return paths
+
+
 def git_changed_files(base: str, head: str) -> list[str] | None:
     """Return changed file paths between base and head, or None on any failure."""
     if not base or base == ZERO_SHA or not head or head == ZERO_SHA:
         return None
     proc = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...{head}"],
+        ["git", "diff", "--raw", "-z", "--no-renames", f"{base}...{head}"],
         capture_output=True,
         text=True,
         check=False,
     )
     if proc.returncode != 0:
         return None
-    return [line for line in proc.stdout.splitlines() if line.strip()]
+    return parse_raw(proc.stdout)
 
 
 def main(argv: list[str] | None = None) -> int:
