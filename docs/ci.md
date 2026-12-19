@@ -52,6 +52,7 @@ Python/Atheris fuzz targets are added.
   size (largest-first greedy packing) using the Python standard library only, avoiding an extra
   dependency in the hash-locked requirements files. Each shard writes its own `test-report-*.json`,
   and a follow-up job merges them before running `tools/check_skips.py`.
+- **Classifier trust:** the changes job runs the base branch's copy of `tools/ci_changes.py`, and a failed changes job fails `asan` and `leaks` (they run with `if: always()`). Both tools are in `.forgejo/reviewed-paths`.
 - **Docs-only skipping (`tools/ci_changes.py`):** Strictly allowlists Markdown files at the root or
   under `docs/`, `docs/assets/`, `CITATION.cff`, `COPYING` and `licenses/`. Anything else—or any
   missing base SHA, zero SHA, empty diff or git error—fails closed and runs code jobs.
