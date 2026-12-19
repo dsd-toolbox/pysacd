@@ -1,6 +1,6 @@
 # Rust workspace (skeleton)
 
-Skeleton only: four empty crates, no code and no dependencies yet. Nothing here is built by the
+Skeleton, plus `pysacd-core::engine` (worker pool, thread cap, progress callback and writers' feed; no dependencies). Nothing here is built by the
 Python package or its wheels.
 
 | Crate | Planned content |
