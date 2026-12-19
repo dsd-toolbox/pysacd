@@ -210,15 +210,19 @@ fn hostile_length_rejected_before_allocating() {
 
 #[test]
 fn trickling_server_times_out() {
-    // One byte every 100 ms never finishes a message inside the 1 s deadline.
+    // A valid header (field 3, 40 bytes) then one byte every 100 ms: the message cannot finish
+    // inside the 1 s deadline, and the bytes are never malformed, so only the timeout can end it.
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
     let h = std::thread::spawn(move || {
         let (mut c, _) = l.accept().unwrap();
         let mut b = [0u8; 64];
         let _ = c.read(&mut b);
+        if c.write_all(&[0x1a, 40]).is_err() {
+            return;
+        }
         for _ in 0..40 {
-            if c.write_all(&[0x80]).is_err() {
+            if c.write_all(&[0x00]).is_err() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(100));
@@ -259,7 +263,7 @@ fn fetch_resumes_after_dropped_connections() {
 #[test]
 fn fetch_gives_up_after_the_retries_and_leaves_no_file() {
     let env = Env::new("giveup");
-    let s = env.sim(|o| o.drop_after = 2); // the master TOC read and one chunk, then gone
+    let s = env.sim(|o| o.drop_after = 1); // only the master TOC read is answered, every session: no chunk ever arrives
     let out = env.dir.join("out.iso");
     let fo = FetchOptions { chunk: 4, retries: 1, ..fast() };
     let r = fetch("127.0.0.1", s.address.port(), &out, Some(&[(0, 400)]), &fo, &mut noprogress);
