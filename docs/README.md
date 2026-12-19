@@ -56,6 +56,7 @@ The documentation is licensed [CC BY 4.0](../licenses/CC-BY-4.0.txt), except for
   - [Reads](ps3-protocol.md#reads)
   - [Testing without a PS3](ps3-protocol.md#testing-without-a-ps3)
   - [Client](ps3-protocol.md#client)
+  - [The Rust port](ps3-protocol.md#the-rust-port)
 - **[Security](security.md)**: hostile discs, servers and text.
   - [Hostile text](security.md#hostile-text)
   - [Threat model](security.md#threat-model)
