@@ -511,7 +511,7 @@ class PortableExtractNames(unittest.TestCase):
                 # .cue/.xml: only the version line differs (sacd_extract's names its own version)
                 x, y = a[k].splitlines(), b[k].splitlines()
                 self.assertEqual(len(x), len(y), k)
-                self.assertEqual([(p, q) for p, q in zip(x, y) if p != q and b"pysacd" not in p], [], k)
+                self.assertEqual([(p, q) for p, q in zip(x, y, strict=False) if p != q and b"pysacd" not in p], [], k)
 
     @unittest.skipUnless(SACD_EXTRACT, "set SACD_EXTRACT to compare with the real sacd_extract")
     def test_case_collisions_against_sacd_extract(self):

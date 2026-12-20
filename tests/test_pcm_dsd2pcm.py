@@ -262,7 +262,7 @@ class FilterBehaviour(unittest.TestCase):
                     got = self.samples("music", 2, rate, filt, cut, -6.0)
                     k = 10 ** (-6.0 / 20)
                     self.assertEqual(len(ref), len(got))
-                    self.assertLessEqual(max(abs(a * k - b) for a, b in zip(ref, got)), 1.0)
+                    self.assertLessEqual(max(abs(a * k - b) for a, b in zip(ref, got, strict=False)), 1.0)
                     self.assertGreater(max(abs(v) for v in ref), 1 << 20)
 
     def test_clipping(self):

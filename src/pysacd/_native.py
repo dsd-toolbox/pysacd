@@ -460,7 +460,7 @@ def run_area(image: SACDImage, iso_path: str | os.PathLike, area: Area | None, s
     lib = _load()
     outs = (_Output * max(1, len(specs)))()
     keep = []   # keep ctypes buffers alive
-    for o, s in zip(outs, specs):
+    for o, s in zip(outs, specs, strict=True):
         o.format = FORMATS[s.format]
         o.path = os.fsencode(s.path)
         o.tc_start, o.tc_end = s.tc_start, s.tc_end
@@ -545,6 +545,7 @@ def run_area(image: SACDImage, iso_path: str | os.PathLike, area: Area | None, s
 
     def on_read(_ctx, lsn, count, buf):
         try:
+            assert source is not None   # on_read is only registered with a source
             data = source(lsn, count)
             if len(data) != count * 2048:
                 raise OSError(f"short read: {len(data)} of {count * 2048} bytes")
@@ -618,7 +619,7 @@ def _run(lib, a, outs, specs, gaps, progress, interval) -> RunInfo:
         log.debug("engine cancelled in %.3f s", time.monotonic() - t0)
         raise
 
-    for o, s in zip(outs, specs):
+    for o, s in zip(outs, specs, strict=True):
         s.frames_written, s.frames_missing, s.dst_errors = o.frames_written, o.frames_missing, o.dst_errors
         s.samples, s.data_bytes = o.samples, o.data_bytes
         if s.format == "dff-dst":
