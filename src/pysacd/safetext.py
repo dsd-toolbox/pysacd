@@ -36,6 +36,7 @@ import re
 import sys
 import traceback
 import unicodedata
+from collections.abc import Callable
 from types import TracebackType
 
 INVISIBLE_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
@@ -84,7 +85,8 @@ def is_invisible(c: str) -> bool:
     return unicodedata.category(c) in INVISIBLE_CATEGORIES
 
 
-def _map_invisible(s: str, repl, keep_tab_newline: bool, categories=INVISIBLE_CATEGORIES) -> str:
+def _map_invisible(s: str, repl: Callable[[str], str], keep_tab_newline: bool,
+                   categories: frozenset[str] | set[str] | tuple[str, ...] = INVISIBLE_CATEGORIES) -> str:
     """s with every character c in categories replaced by repl(c)."""
     if s.isascii() and s.isprintable():     # the common case: nothing to do
         return s
