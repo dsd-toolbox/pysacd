@@ -48,14 +48,14 @@ def git_changed_files(base: str, head: str) -> list[str] | None:
     if not base or base == ZERO_SHA or not head or head == ZERO_SHA:
         return None
     proc = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...{head}"],
+        ["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...{head}"],
         capture_output=True,
         text=True,
         check=False,
     )
     if proc.returncode != 0:
         return None
-    return [line for line in proc.stdout.splitlines() if line.strip()]
+    return [p for p in proc.stdout.split("\0") if p]
 
 
 def main(argv: list[str] | None = None) -> int:
