@@ -40,6 +40,11 @@ def main() -> int:
         print(f"the wheel's engine is unusable: {e}", file=sys.stderr)
         return 1
     print("engine:", engine)
+    # the typed-package marker (PEP 561) must be in the installed package (#1487)
+    import pysacd
+    if not (Path(pysacd.__file__).resolve().parent / "py.typed").is_file():
+        print("the wheel has no pysacd/py.typed", file=sys.stderr)
+        return 1
     if f"scarletbook {_native.scarletbook_version()}" not in engine:
         print("the wheel's engine reports no scarletbook library", file=sys.stderr)
         return 1

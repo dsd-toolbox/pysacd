@@ -52,6 +52,10 @@ pysacd-extract = "pysacd.extract:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+# PEP 561: the package is typed, so type checkers use it in dependants
+pysacd = ["py.typed"]
+
 [tool.ruff]
 line-length = 120
 target-version = "py310"

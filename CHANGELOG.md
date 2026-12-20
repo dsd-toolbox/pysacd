@@ -10,6 +10,10 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ## [Unreleased]
 
+### Added
+
+- The package ships a `py.typed` marker (PEP 561), so type checkers use its annotations in dependants; the wheel smoke test checks that it is installed (#1487).
+
 ## [0.6.1] - 2026-12-18
 
 ### Added
