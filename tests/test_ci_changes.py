@@ -40,6 +40,49 @@ class CiChanges(unittest.TestCase):
         self.assertIsNone(ci_changes.git_changed_files(ci_changes.ZERO_SHA, "HEAD"))
         self.assertIsNone(ci_changes.git_changed_files("", "HEAD"))
 
+    def test_non_regular_modes_fail_closed(self):
+        sha = "1" * 40
+        ok = f":100644 100644 {sha} {sha} M\0docs/ci.md\0"
+        self.assertEqual(ci_changes.parse_raw(ok), ["docs/ci.md"])
+        added = f":000000 100644 {sha} {sha} A\0docs/new.md\0"
+        self.assertEqual(ci_changes.parse_raw(added), ["docs/new.md"])
+        link = f":000000 120000 {sha} {sha} A\0docs/link.md\0"
+        self.assertIsNone(ci_changes.parse_raw(link))
+        typechg = f":100644 120000 {sha} {sha} T\0README.md\0"
+        self.assertIsNone(ci_changes.parse_raw(typechg))
+        removed_link = f":120000 000000 {sha} {sha} D\0docs/link.md\0"
+        self.assertIsNone(ci_changes.parse_raw(removed_link))
+        self.assertIsNone(ci_changes.parse_raw(f":160000 160000 {sha} {sha} M\0docs/sub\0"))
+        self.assertIsNone(ci_changes.parse_raw("garbage\0"))
+
+    def test_symlink_in_real_diff_requires_code_ci(self):
+        import os
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            def git(*a):
+                return subprocess.run(["git", "-C", d, *a], check=True, capture_output=True, text=True).stdout.strip()
+
+            git("init", "-q")
+            git("config", "user.email", "t@example.invalid")
+            git("config", "user.name", "t")
+            Path(d, "a.txt").write_text("x\n")
+            git("add", ".")
+            git("commit", "-q", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            (Path(d) / "docs").mkdir()
+            os.symlink("/etc/passwd", Path(d, "docs", "x.md"))
+            git("add", ".")
+            git("commit", "-q", "-m", "link")
+            head = git("rev-parse", "HEAD")
+            cwd = os.getcwd()
+            os.chdir(d)
+            try:
+                self.assertIsNone(ci_changes.git_changed_files(base, head))
+            finally:
+                os.chdir(cwd)
+
     def test_rename_of_code_into_docs_requires_code_ci(self):
         with tempfile.TemporaryDirectory() as tmp:
             def git(*a):
