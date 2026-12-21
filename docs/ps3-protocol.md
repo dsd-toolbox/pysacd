@@ -197,8 +197,12 @@ It is the first of the planned Rust libraries and is not used by the Python pack
   `remote.py`: run the tool without `--check` to record them again, and review the change.
 - **Cross-runs.** The Rust client copies from the Python simulator and the Python client reads from
   `ps3sim` (`tests/test_remote_rust.py`).
-- **Not done.** A check against a real PS3 stays open and is not a gate. The fuzz target and the
-  table-of-contents reading are not ported; the TOC stays with scarletbook.
+- **Fuzzing.** `pysacd_remote::fuzz` has two entry points, `codec` (decode, re-encode, compare)
+  and `server_reply` (a client against a server that sends the given bytes). `tests/fuzz.rs` runs
+  them on every `cargo test` over a seed corpus and fixed-seed mutations. A coverage-guided run
+  wraps the same functions in a libFuzzer target.
+- **Not done.** A check against a real PS3 stays open and is not a gate. The table-of-contents
+  reading is not ported; the TOC stays with scarletbook.
 
 ## See also
 

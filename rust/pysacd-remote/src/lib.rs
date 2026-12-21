@@ -12,6 +12,7 @@ pub mod client;
 pub mod codec;
 pub mod error;
 pub mod fetch;
+pub mod fuzz;
 pub mod logging;
 pub mod sim;
 
