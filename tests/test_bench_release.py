@@ -58,7 +58,10 @@ class TinyRun(unittest.TestCase):
             areas = []
             for ch in (2, 6):
                 size = ch * dstenc.FL
-                dsd = dstenc.synth_dsd(ch, 4)
+                try:
+                    dsd = dstenc.synth_dsd(ch, 4)
+                except dstenc.EncoderUnavailable as e:
+                    self.skipTest(f"test DST encoder unavailable: {e}")
                 frames = [dsd[i * size:(i + 1) * size] for i in range(4)] * 2
                 areas.append(sacdgen.AreaSpec(ch, frames, [4, 4], dst=False))
             sacdgen.build_iso(disc, areas, title="bench")
