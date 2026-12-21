@@ -17,7 +17,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 from . import __version__, safetext
 from .toc import Area, Disc
@@ -67,7 +69,7 @@ MAX_REDIRECTS = 5           # Cover Art Archive redirects once or twice (to arch
 COVER_HOSTS = ("coverartarchive.org", "archive.org")
 
 
-def _read_capped(r, limit: int, url: str, deadline: float | None = None) -> bytes:
+def _read_capped(r: Any, limit: int, url: str, deadline: float | None = None) -> bytes:
     """The response body, read in chunks; MBError beyond `limit` bytes (#14) or after the
     monotonic `deadline`. read1() returns what one socket read brings, so the deadline is
     checked at least every SOCKET_TIMEOUT seconds however slowly the data comes."""
@@ -155,7 +157,8 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
         self.follow = follow
         self.hosts = hosts
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any,
+                         newurl: str) -> Any:
         if self.follow and _allowed_url(newurl) and self.hosts is not None \
                 and not _host_allowed(newurl, self.hosts):
             fp.close()
@@ -172,8 +175,8 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
 
 
 def _open(req: urllib.request.Request, timeout: float = SOCKET_TIMEOUT, follow: bool = True,
-          handlers: tuple = (), deadline: float | None = None,
-          redirect_hosts: tuple[str, ...] | None = None):
+          handlers: tuple[Any, ...] = (), deadline: float | None = None,
+          redirect_hosts: tuple[str, ...] | None = None) -> Any:
     """Open `req` with the redirect rules above (every MusicBrainz, Cover Art Archive and OAuth
     request goes through here).
 
@@ -282,7 +285,7 @@ def _get(url: str, contact: str | None, accept: str = "application/json", retrie
     raise MBError(f"giving up on {url}")
 
 
-def _json(path: str, contact: str | None, **params) -> dict:
+def _json(path: str, contact: str | None, **params: Any) -> dict:
     params["fmt"] = "json"
     body, _ = _get(f"{API}/{path}?{urllib.parse.urlencode(params)}", contact)
     try:
@@ -324,7 +327,7 @@ def candidate_ids(disc: Disc, contact: str | None, text_search: bool = False) ->
     out: list[tuple[str, str]] = []
     seen = set()
 
-    def add(releases, method):
+    def add(releases: Any, method: str) -> None:
         for r in _dicts(releases):
             if _mbid(r.get("id")) is not None and r["id"] not in seen:
                 seen.add(r["id"])
@@ -380,19 +383,19 @@ def lookup_release(release_id: str, contact: str | None) -> dict:
 # string where a number belongs. clean_release() keeps only the fields pysacd uses, each of
 # the right type. Anything else is dropped, and the disc's own text is used instead.
 
-def _str(v) -> str | None:
+def _str(v: Any) -> str | None:
     return v if isinstance(v, str) else None
 
 
-def _mbid(v) -> str | None:
+def _mbid(v: Any) -> str | None:
     return v if isinstance(v, str) and MBID_RE.fullmatch(v) else None
 
 
-def _num(v) -> float | None:
+def _num(v: Any) -> float | None:
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e12 else None
 
 
-def _int(v) -> int | None:
+def _int(v: Any) -> int | None:
     if isinstance(v, int) and not isinstance(v, bool):
         return v if 0 <= v < 1 << 31 else None
     # Bound the length first: int() of a huge digit string is slow, or ValueError past 4300 digits
@@ -402,11 +405,11 @@ def _int(v) -> int | None:
     return None
 
 
-def _dicts(v) -> list[dict]:
+def _dicts(v: Any) -> list[dict]:
     return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
 
 
-def _pick(d: dict, **types) -> dict:
+def _pick(d: dict[str, Any], **types: Callable[[Any], Any]) -> dict[str, Any]:
     """The keys of d whose values pass their checker (None = drop)."""
     out = {}
     for key, check in types.items():
@@ -416,7 +419,7 @@ def _pick(d: dict, **types) -> dict:
     return out
 
 
-def _credits(v) -> list[dict]:
+def _credits(v: Any) -> list[dict[str, Any]]:
     out = []
     for c in _dicts(v):
         artist = c.get("artist")
@@ -427,7 +430,7 @@ def _credits(v) -> list[dict]:
     return out
 
 
-def _recording(v) -> dict | None:
+def _recording(v: Any) -> dict[str, Any] | None:
     if not isinstance(v, dict):
         return None
     r = _pick(v, id=_mbid, title=_str, length=_num)
@@ -445,7 +448,7 @@ def _track(v: dict) -> dict:
     return t
 
 
-def clean_release(v) -> dict | None:
+def clean_release(v: Any) -> dict[str, Any] | None:
     """A release with only well-typed fields (see above), or None without an MBID."""
     if not isinstance(v, dict) or _mbid(v.get("id")) is None:
         return None
