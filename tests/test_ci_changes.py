@@ -1,6 +1,9 @@
 """Tests for tools/ci_changes.py: fail-closed docs-only detection."""
 
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -79,6 +82,33 @@ class CiChanges(unittest.TestCase):
                 self.assertIsNone(ci_changes.git_changed_files(base, head))
             finally:
                 os.chdir(cwd)
+
+    def test_rename_of_code_into_docs_requires_code_ci(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*a):
+                return subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+                    cwd=tmp, check=True, capture_output=True, text=True,
+                ).stdout.strip()
+
+            git("init", "-q")
+            Path(tmp, "csrc").mkdir()
+            Path(tmp, "docs").mkdir()
+            Path(tmp, "csrc", "a.c").write_text("int a(void){return 1;}\n" * 20)
+            git("add", "-A")
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            git("mv", "csrc/a.c", "docs/a.md")
+            git("commit", "-qm", "rename")
+            head = git("rev-parse", "HEAD")
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                paths = ci_changes.git_changed_files(base, head)
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(sorted(paths), ["csrc/a.c", "docs/a.md"])
+            self.assertTrue(ci_changes.requires_code_ci(paths))
 
 
 if __name__ == "__main__":
