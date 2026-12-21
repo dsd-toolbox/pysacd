@@ -17,15 +17,22 @@ pub fn codec(data: &[u8]) {
     let mut src = SliceSource(data);
     while !src.0.is_empty() {
         let Ok(msg) = decode_message(&mut src) else { return };
+        // field number 0 only arrives as a fixed-width or bytes field; as a varint it would
+        // encode to the terminator, so such a message is checked for its limits only
         let mut fields: Vec<(u64, Field)> = Vec::new();
+        let mut roundtrip = true;
         for (num, v) in &msg {
             match v {
+                Value::Int(_) if *num == 0 => roundtrip = false,
                 Value::Int(i) => fields.push((*num, Field::Int(*i as i64))),
                 Value::Bytes(b) => {
                     assert!(b.len() as u64 <= MAX_FIELD, "field over the limit");
                     fields.push((*num, Field::Bytes(b)));
                 }
             }
+        }
+        if !roundtrip {
+            continue;
         }
         let again = decode_message(&mut SliceSource(&encode_message(&fields))).expect("re-encoded message decodes");
         assert_eq!(msg, again, "decode(encode(decode(x))) differs");
