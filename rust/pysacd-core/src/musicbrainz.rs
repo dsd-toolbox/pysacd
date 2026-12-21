@@ -7,9 +7,11 @@
 //! through the stereo area), the ISRC submission plan and its XML body ([`plan`], [`body`]), the
 //! URL and host rules, the request throttle and the User-Agent text.
 //!
-//! What is not here yet: the HTTP transport (TLS, redirects, deadlines) and the OAuth token file.
-//! They need a TLS dependency, which gets its own vetting in its own change. The code below takes
-//! its data from a caller, so nothing here touches the network or a file.
+//! Also here: the request layer ([`client`]: spacing, retries, redirect rules, size caps, over a
+//! [`client::Transport`] a caller supplies) and the OAuth token file ([`token`]).
+//!
+//! What is not here yet: a `Transport` that speaks TLS. It needs a TLS dependency, which gets its
+//! own vetting in its own change. Nothing in this module opens a socket.
 //!
 //! Everything read from MusicBrainz is hostile text. This module keeps ids only in MBID form and
 //! never builds a path, URL or XML from anything else; text for a terminal or a file name goes
@@ -791,6 +793,9 @@ pub fn body(p: &Plan) -> String {
 pub fn reply_ok(reply: &[u8]) -> bool {
     reply.windows(15).any(|w| w == b"<text>OK</text>")
 }
+
+pub mod client;
+pub mod token;
 
 #[cfg(test)]
 mod tests;
