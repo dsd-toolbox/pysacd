@@ -4,5 +4,6 @@ pub mod reader;
 pub mod engine;
 pub mod writers;
 pub mod area;
+pub mod run;
 pub mod json;
 pub mod musicbrainz;
