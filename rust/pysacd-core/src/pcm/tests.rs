@@ -79,3 +79,25 @@ fn run_trait_matches_direct_call() {
     assert_eq!(direct, via);
     assert!(RunConverter::convert(&mut c, &dsd[1..], 5, 1, 2, 1, &mut via).is_err());
 }
+
+#[test]
+fn version_rules_match_the_engine() {
+    for ok in ["0.2.0", "0.2.1", "0.10.0", "1.0.0", "0.2.0+build5"] {
+        assert!(version_ok(ok, false), "{ok}");
+    }
+    for bad in ["0.1.9", "0.2", "0.2.0.1", "", "v0.2.0", "0.2.x", "+0.2.0", "0.2.0-rc.1", "0.2.0-", "1000000.0.0"] {
+        assert!(!version_ok(bad, false), "{bad}");
+    }
+    assert!(version_ok("0.2.0-rc.1", true));
+    assert!(!version_ok("0.2.0-", true));
+}
+
+/// The version constant, the `=` pin in Cargo.toml and `dsd2pcm.lock` name one release.
+#[test]
+fn pin_matches_lock() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let toml = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    assert!(toml.contains(&format!("dsd2pcm = {{ version = \"={DSD2PCM_VERSION}\"")), "Cargo.toml pin");
+    let lock = std::fs::read_to_string(root.join("../../dsd2pcm.lock")).unwrap();
+    assert!(lock.contains(&format!("\"version\": \"{DSD2PCM_VERSION}\"")), "dsd2pcm.lock version");
+}
