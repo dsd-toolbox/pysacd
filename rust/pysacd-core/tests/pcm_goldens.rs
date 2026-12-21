@@ -1,8 +1,9 @@
 //! The PCM gate (`tests/fixtures/pcm-goldens.json`, made by `tools/pcm_goldens.py`): the
 //! SHA-256 of the 24-bit PCM that the `dsd2pcm` crate gives for the generated inputs that need
-//! no random or floating-point generator: DSD silence (0x69) and all ones (0xFF), 20 frames,
-//! converted in batches with their neighbours as the engine does. The music and noise inputs
-//! stay with the Python gate (`tests/test_pcm_dsd2pcm.py`).
+//! no random generator: DSD silence (0x69), all ones (0xFF) and the synthetic music (two sines
+//! through a first-order modulator, made as `tools/pcm_goldens.py` makes it), 20 frames,
+//! converted in batches with their neighbours as the engine does. The noise inputs (Python's
+//! seeded generator) stay with the Python gate (`tests/test_pcm_dsd2pcm.py`).
 
 use pysacd_core::json;
 use pysacd_core::pcm::{PcmConverter, PcmCutoff, PcmFilter, PcmSettings};
@@ -10,6 +11,59 @@ use pysacd_core::writers::pack_pcm24;
 
 const FRAMES: usize = 20;
 const BATCH: usize = 7;
+const FRAME: usize = 4704;
+
+/// (cos, sin) of 2 pi f / 2822400 for 1 kHz and 7 kHz, as written out in `tools/pcm_goldens.py`.
+const TONES: [(u64, u64); 2] = [(0x3feffffacda93a18, 0x3f623ca52113ba91), (0x3fefff015eaeedae, 0x3f8fe9ce0d86cd11)];
+/// (cos, sin) of each channel's phase.
+const PHASES: [(u64, u64); 6] = [
+    (0x3ff0000000000000, 0),
+    (0x3fee921dd42f09ba, 0x3fd2e9cd95baba33),
+    (0x3fea69263c485b15, 0x3fe2118d17a54159),
+    (0x3fe3e43a9692e21d, 0x3fe91103985da840),
+    (0x3fd730de943b79d4, 0x3fedd343a21a55c4),
+    (0x3fb21bd54fc5f9a7, 0x3fefeb7a9b2c6d8b),
+];
+
+/// One channel of the music input: 0.25 sin(w1 i + p) + 0.25 sin(w2 i + p) through a first-order
+/// 1-bit modulator, MSB first (the sines by rotation, in IEEE double arithmetic only).
+fn modulate(nbits: usize, phase: (u64, u64)) -> Vec<u8> {
+    let mut out = vec![0u8; nbits / 8];
+    let ph = (f64::from_bits(phase.0), f64::from_bits(phase.1));
+    let mut osc = [[ph.0, ph.1], [ph.0, ph.1]];
+    let (mut integ, mut prev) = (0.0f64, 1.0f64);
+    for i in 0..nbits {
+        let x = 0.25 * osc[0][1] + 0.25 * osc[1][1];
+        integ += x - prev;
+        let bit = integ >= 0.0;
+        prev = if bit { 1.0 } else { -1.0 };
+        if bit {
+            out[i >> 3] |= 1 << (7 - (i & 7));
+        }
+        for (o, t) in osc.iter_mut().zip(TONES) {
+            let (c, s) = (f64::from_bits(t.0), f64::from_bits(t.1));
+            let (a, b) = (o[0], o[1]);
+            o[0] = a * c - b * s;
+            o[1] = a * s + b * c;
+        }
+    }
+    out
+}
+
+fn music_frames(channels: usize) -> Vec<Vec<u8>> {
+    let chans: Vec<Vec<u8>> = (0..channels).map(|c| modulate(FRAMES * FRAME * 8, PHASES[c])).collect();
+    (0..FRAMES)
+        .map(|f| {
+            let mut frame = vec![0u8; FRAME * channels];
+            for (c, ch) in chans.iter().enumerate() {
+                for (j, b) in ch[f * FRAME..(f + 1) * FRAME].iter().enumerate() {
+                    frame[j * channels + c] = *b;
+                }
+            }
+            frame
+        })
+        .collect()
+}
 
 fn sha256(data: &[u8]) -> String {
     const K: [u32; 64] = [
@@ -63,10 +117,9 @@ fn sha256_known_answer() {
 }
 
 /// The whole area's PCM, converted `BATCH` frames at a time with the frames around each batch.
-fn convert(byte: u8, channels: usize, s: &PcmSettings) -> Vec<u8> {
+fn convert(frames: &[Vec<u8>], channels: usize, s: &PcmSettings) -> Vec<u8> {
     let mut c = PcmConverter::new(s, channels).unwrap();
-    let fb = c.frame_bytes();
-    let frames: Vec<Vec<u8>> = (0..FRAMES).map(|_| vec![byte; fb]).collect();
+    assert_eq!(c.frame_bytes(), frames[0].len());
     let per = c.samples_per_frame() * channels;
     let mut pcm = Vec::new();
     let mut at = 0;
@@ -101,14 +154,19 @@ fn silence_and_ones_match_the_goldens() {
     ];
     let mut checked = 0;
     for channels in [2usize, 6] {
-        for (source, byte) in [("silence", 0x69u8), ("ff", 0xFFu8)] {
+        for source in ["silence", "ff", "music"] {
+            let frames: Vec<Vec<u8>> = match source {
+                "silence" => vec![vec![0x69u8; FRAME * channels]; FRAMES],
+                "ff" => vec![vec![0xFFu8; FRAME * channels]; FRAMES],
+                _ => music_frames(channels),
+            };
             let mut runs: Vec<(u32, PcmFilter, &str, PcmCutoff, &str, f64)> = Vec::new();
             for (rate, f, fname, c, cname) in combos {
                 for gain in [0.0, -3.0] {
                     runs.push((rate, f, fname, c, cname, gain));
                 }
             }
-            if source == "ff" {
+            if source != "silence" {
                 for (f, fname) in [(PcmFilter::Precise, "precise"), (PcmFilter::Pysacd, "pysacd")] {
                     for gain in [6.0, 24.0] {
                         runs.push((88_200, f, fname, PcmCutoff::Standard, "standard", gain));
@@ -118,11 +176,11 @@ fn silence_and_ones_match_the_goldens() {
             for (rate, filter, fname, cutoff, cname, gain_db) in runs {
                 let name = format!("{source}-{channels}ch-{rate}-{fname}-{cname}-{gain_db:+}dB");
                 let want = cases.get(&name).and_then(|v| v.as_str()).unwrap_or_else(|| panic!("{name} is not in the goldens"));
-                let got = sha256(&convert(byte, channels, &PcmSettings { rate, filter, cutoff, gain_db }));
+                let got = sha256(&convert(&frames, channels, &PcmSettings { rate, filter, cutoff, gain_db }));
                 assert_eq!(got, want, "{name}");
                 checked += 1;
             }
         }
     }
-    assert_eq!(checked, 64, "cases checked");
+    assert_eq!(checked, 100, "cases checked");
 }
