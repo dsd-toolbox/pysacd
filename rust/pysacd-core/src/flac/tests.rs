@@ -140,8 +140,14 @@ fn empty_file_has_zero_samples() {
     let path = temp("empty.flac");
     let mut enc = FlacEncoder::create(&path, &FlacParams::new(2, 88_200)).unwrap();
     enc.finish().unwrap();
-    let r = claxon::FlacReader::open(&path).unwrap();
-    assert!(matches!(r.streaminfo().samples, None | Some(0)));
+    // claxon refuses a stream with no frames (block size 0), so read STREAMINFO by hand:
+    // "fLaC", a 4-byte block header, then 34 bytes whose total-samples field is the low 4 bits
+    // of byte 13 and bytes 14..18 of the block.
+    let bytes = std::fs::read(&path).unwrap();
+    assert_eq!(&bytes[..4], b"fLaC");
+    let info = &bytes[8..42];
+    let samples = (u64::from(info[13] & 0x0f) << 32) | u64::from(u32::from_be_bytes([info[14], info[15], info[16], info[17]]));
+    assert_eq!(samples, 0);
     std::fs::remove_file(&path).unwrap();
 }
 
