@@ -5,7 +5,7 @@ Python package or its wheels.
 
 | Crate | Planned content |
 |---|---|
-| `pysacd-core` | metadata, naming and tag code (`musicbrainz`: release validation, matching, ISRC submission plan and body, URL rules, throttle, ported from `src/pysacd/musicbrainz.py` and `isrcsubmit.py`; `json`: its dependency-free reader; the HTTP transport and OAuth token file are not ported yet); `writers`: DSF (through a layout trait), DSDIFF, WAV and FLAC (through an encoder trait) output writers, ported from `csrc/sacdconv.c` (P1c) |
+| `pysacd-core` | metadata, naming and tag code (`musicbrainz`: release validation, matching, ISRC submission plan and body, URL rules, throttle, ported from `src/pysacd/musicbrainz.py` and `isrcsubmit.py`; `json`: its dependency-free reader; the HTTP transport and OAuth token file are not ported yet); `pcm`: DSD to 24-bit PCM through the `dsd2pcm` crate (P4); `tags`: Vorbis comments, FLAC PICTURE blocks and ID3v2.3/2.4 tags written and read without mutagen (P4); `flac`: the pure-Rust `flacenc` encoder behind the writers' `PcmEncoder` trait (P4; gate: decoded samples, tags and STREAMINFO MD5 equal, file bytes may differ from libFLAC's); `writers`: DSF (through a layout trait), DSDIFF, WAV and FLAC (through an encoder trait) output writers, ported from `csrc/sacdconv.c` (P1c) |
 | `pysacd-ps3` | PS3 protocol client |
 | `pysacd-cli` | command line |
 | `pysacd-py` | Python bindings |

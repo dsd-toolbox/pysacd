@@ -12,6 +12,7 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ### Added
 
+- `rust/pysacd-core`, Rust port P4 (#1455): `pcm` (DSD to 24-bit PCM through the `dsd2pcm` crate, gated on the silence and all-ones cases of `tests/fixtures/pcm-goldens.json`), `tags` (Vorbis comments, FLAC PICTURE blocks and ID3v2.3/2.4 tags, written and read without mutagen) and `flac` (the pure-Rust `flacenc` encoder behind the writers' encoder trait; gated on identical decoded samples, tags and STREAMINFO MD5, not on file bytes). Not used by the Python package yet.
 - The package ships a `py.typed` marker (PEP 561), so type checkers use its annotations in dependants; the wheel smoke test checks that it is installed (#1487).
 - `rust/pysacd-remote`: the SACD Ripper client and simulator in Rust, with golden transcripts of
   the Python client's requests, `ps3sim` and a `pysacd-remote` command line with `--json` progress

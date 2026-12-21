@@ -6,3 +6,6 @@ pub mod writers;
 pub mod area;
 pub mod json;
 pub mod musicbrainz;
+pub mod tags;
+pub mod pcm;
+pub mod flac;
