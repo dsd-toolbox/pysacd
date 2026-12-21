@@ -174,7 +174,7 @@ def read_tsv(path: str) -> dict[str, dict]:
         head = f.readline().rstrip("\n").split("\t")
         for line in f:
             vals = line.rstrip("\n").split("\t")
-            r = dict(zip(head, vals + [""] * (len(head) - len(vals))))
+            r = dict(zip(head, vals + [""] * (len(head) - len(vals)), strict=False))
             rows[r["id"]] = r
     return rows
 

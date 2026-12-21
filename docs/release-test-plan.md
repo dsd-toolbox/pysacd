@@ -65,6 +65,8 @@ says which.
 | Windows 11, x86-64 | a Windows 11 VM | `pip install pysacd==VERSION`, then `tests/wheel_smoke.py` from the tag |
 | Linux aarch64 | a Fedora 44 aarch64 container (`podman run --arch arm64`, emulated on an x86-64 lab machine, or native when an aarch64 machine is available) | the whole suite on the aarch64 engine, as in [the commands below](#linux-aarch64) |
 
+The `post-release` workflow installs the published wheel from PyPI on macOS and Windows runners and runs `tests/wheel_smoke.py` from the tag. It starts by itself only for a release published by hand: GitHub starts no run for a release the pipeline creates with its own token. After the pipeline's release, start it with the manual dispatch (`gh workflow run post-release.yml --ref vVERSION -f version=VERSION`). Record its run in the release notes. It does not replace the VM runs above.
+
 Not tested, and said so in the release notes: musl beyond the wheel smoke test (the only musl
 userland would be Alpine, which the project doesn't use), macOS 11 to 14, Intel Macs, i686 (no
 wheel is built).
@@ -225,7 +227,7 @@ PYTHONPATH=src:tests python3 fuzz/make_seeds.py build/fuzz-seeds
 mkdir -p build/fuzz-corpus/engine build/fuzz-tmp
 TMPDIR=build/fuzz-tmp build/fuzz_engine -max_len=4194304 -jobs=2 -workers=2 -rss_limit_mb=1500 -timeout=60 \
   -max_total_time=1800 build/fuzz-corpus/engine build/fuzz-seeds/engine fuzz/regressions/fuzz_engine
-# TSan needs the Rust libraries built for TSan too (pinned nightly, rust-tsan.lock)
+# TSan needs the Rust libraries built for TSan too (pinned nightly, rust-tsan.lock); run it from the root of your checkout
 python3 -I tools/rust_tsan.py toolchain --dest build/tsan-rust-toolchain
 PATH=build/tsan-rust-toolchain/bin:~/.cargo/bin:/usr/local/bin:/usr/bin:/bin python3 -I tools/rust_tsan.py build --dest build/tsan-rust
 rm -f build/fuzz_engine && make FUZZ_SAN=thread SCARLETBOOK_DIR=build/tsan-rust/scarletbook \
@@ -304,8 +306,8 @@ before the gate run:
   (three times the 15 KB range seen in the calibration). That is about 0.04 bytes per conversion, or 41
   bytes per thousand conversions, the smallest steady leak the condition can detect. A run of fewer than
   1,000,000 conversions is printed as an observation, not a result.
-- **Bytes at exit:** separate processes convert 10 and 130 times, three runs each; every run must be
-  within 5,688 bytes (three times the 1,896 bytes seen) of the median of the three 10-conversion runs.
+- **Bytes at exit:** separate processes convert 10 and 130 times, three runs each; no run may be
+  more than 5,688 bytes (three times the 1,896 bytes seen) above the median of the three 10-conversion runs.
 - **Controls:** the soak with a planted leak of 128 bytes every 1000 conversions (about 141 KB over the
   run, above the limit) and the exit check with a planted leak of 100 bytes per conversion must both
   fail the gate, and the unmodified build must pass both. The gate run is repeated on a second host.

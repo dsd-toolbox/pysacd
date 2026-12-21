@@ -1,0 +1,11 @@
+# read_fails: transcript of pysacd.remote against the Python simulator (tools/remote_golden.py)
+op open
+op read 650 10 !err
+op close
+conn
+C 08011000180000
+S 0801100000
+C 0803108a05180a00
+S 080310ffffffffffffffffff0100
+C 08021000180000
+S 0802100000

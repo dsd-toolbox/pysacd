@@ -346,7 +346,7 @@ filters reach less than one frame either way (`dsd2pcm_frames_context_bytes`), s
 bytes depend only on the disc, the settings and its position.
 
 **What is linked.** pysacd requires dsd2pcm 0.2.0 or later. `dsd2pcm.lock` pins one dsd2pcm
-source: version, minimum version (`min_version`), C ABI, commit, the ref and SHA-256 of its source
+source (currently 0.2.1): version, minimum version (`min_version`), C ABI, commit, the ref and SHA-256 of its source
 archive (GitHub's archive of a tag, or of a commit before the release is tagged), and the Rust
 release to build it with (the SHA-256 of rustc, cargo and the standard library for each host CI
 builds on). `tools/dsd2pcm.py fetch` takes the source (the copy in an sdist's `vendor/dsd2pcm/`, else a
@@ -636,6 +636,9 @@ Every pull request runs:
 - **scarletbook provenance**: every archive pinned in `scarletbook.lock` must match its digest
   and carry a valid build provenance attestation from scarletbook-rs's release workflow, for the
   pinned tag and commit (see [the scarletbook library](#the-scarletbook-library)).
+- **dsd2pcm provenance**: the pinned tag in `dsd2pcm.lock` must still name the pinned commit, and
+  the source archive must match its digest and carry a valid build provenance attestation from
+  dsd2pcm-rs's release workflow (see [the dsd2pcm library](#the-dsd2pcm-library)).
 - **zizmor**, the GitHub Actions security linter, when `.github/workflows/` changes
   (offline audits; run it locally with
   `pipx run zizmor==1.33.1 --offline .github/workflows`).
@@ -726,8 +729,10 @@ set-up (a Fedora container, like the sdist job) is tested before a tag depends o
 
 `.github/workflows/workflow.yml` builds wheels for manylinux (x86-64, aarch64),
 musllinux (x86-64), macOS (arm64, x86-64) and Windows (x86-64), plus the sdist,
-whenever packaging or `csrc/` changes. Every wheel's engine has the pinned scarletbook library
-linked in statically, and the wheel job runs only after the `scarletbook provenance` check.
+whenever packaging or `csrc/` changes. Every wheel's engine has the pinned scarletbook and
+dsd2pcm libraries linked in statically (dsd2pcm is built from its pinned source with the pinned
+Rust toolchain in `dsd2pcm.lock`, and the sdist vendors that source), and the wheel job runs only
+after the `scarletbook provenance` check.
 The Linux and macOS wheels link a static libFLAC (no Ogg) built in the job from its release source,
 SHA-256 checked (`FLAC_VERSION` and `FLAC_SHA256` in the workflow). On Linux,
 `scripts/build-libflac.sh` builds it inside the cibuildwheel container with the release tarball's

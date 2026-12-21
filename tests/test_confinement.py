@@ -74,7 +74,7 @@ class Confinement(unittest.TestCase):
         try:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), umask(0):
                 if mode[0] == "convert":
-                    cli.main(["convert", "--no-musicbrainz", "--no-cover", "-f", mode[1], "-o", str(out),
+                    cli.main(["convert", "--allow-root", "--no-musicbrainz", "--no-cover", "-f", mode[1], "-o", str(out),
                               str(self.iso)])
                 else:
                     extract.main(["--no-cfg", "-2", *mode, "-i", str(self.iso)])

@@ -1,0 +1,10 @@
+[package]
+name = "pysacd-ps3"
+description = "PS3 network protocol client (planned)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "GPL-2.0-or-later"
+
+[dependencies]

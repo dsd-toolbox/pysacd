@@ -19,10 +19,10 @@ same file names, the same bytes.
 
 | System | How | Guide |
 |---|---|---|
-| Linux | Wheels on PyPI for x86-64 and aarch64 with glibc 2.28 or later (manylinux), and x86-64 with musl 1.2 or later (musllinux). Engine, libFLAC and the scarletbook library included. Run-tested on the release's CI runners | [install](docs/install/README.md) |
+| Linux | Wheels on PyPI for x86-64 and aarch64 with glibc 2.28 or later (manylinux), and x86-64 with musl 1.2 or later (musllinux). Engine, libFLAC, the scarletbook and dsd2pcm libraries, and mutagen included. Run-tested on the release's CI runners | [install](docs/install/README.md) |
 | macOS | Wheels for Apple Silicon (macOS 11 or later) and Intel (macOS 10.13 or later). Not code-signed or notarised. Run-tested on macOS 15 only, on CI | [install](docs/install/README.md) |
 | Windows | Wheel for x86-64: `py -m pip install pysacd`, no compiler needed. Not code-signed. Run-tested on the release's CI runner | [install on Windows](docs/install/windows.md) |
-| Anything else | Builds from source with a C compiler and make (libFLAC for FLAC output) | [from source](docs/install/README.md#from-source) · [development](docs/development.md) |
+| Anything else | Builds from source with a C compiler, make and Rust (cargo 1.83 or later; libFLAC for FLAC output) | [from source](docs/install/README.md#from-source) · [development](docs/development.md) |
 
 Every wheel is for Python <!-- facts:python-min -->3.10<!-- /facts --> or later and carries a build provenance attestation on its
 [GitHub release](https://github.com/dsd-toolbox/pysacd/releases), checkable with
@@ -77,7 +77,7 @@ on its first screen; the Windows commands are in the box after step 1, and
    name with one `.dsf` file per track. On a disc that also has a multichannel area, the tracks are
    in a `Stereo` folder inside it, as `sacd_extract` writes them.
 
-Next: FLAC and WAV with your own naming and MusicBrainz tags in [converting](docs/converting.md),
+Next: FLAC and WAV, salvage mode for damaged images, your own naming and MusicBrainz tags in [converting](docs/converting.md),
 building from source in [install](docs/install/README.md), a tour of the commands in
 the [user guide](docs/user-guide.md), and the [Python API](docs/api.md).
 

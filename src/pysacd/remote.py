@@ -32,9 +32,9 @@ import socket
 import socketserver
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import BinaryIO, cast
+from typing import Any, BinaryIO, cast
 
 from . import safeio
 from .toc import MASTER_TOC_LEN, SECTOR_SIZE, START_OF_MASTER_TOC, SACDError, SACDImage
@@ -355,7 +355,7 @@ class RemoteDisc(io.RawIOBase):
     def read_sectors(self, lsn: int, count: int) -> bytes:
         return self.client.read(lsn, count)
 
-    def readinto(self, b) -> int:
+    def readinto(self, b: Any) -> int:
         end = min(self._pos + len(b), self.sectors * SECTOR_SIZE)
         n = 0
         while self._pos < end:
@@ -378,7 +378,7 @@ class RemoteDisc(io.RawIOBase):
 
 # --- fetching a disc to a local file -------------------------------------------------------
 
-def needed_ranges(disc, total_sectors: int, areas: list | None) -> list[tuple[int, int]]:
+def needed_ranges(disc: Any, total_sectors: int, areas: list[Any] | None) -> list[tuple[int, int]]:
     """LSN ranges [start, end) to fetch so that `areas` (None = whole disc) can be converted locally.
 
     Everything except the audio of areas that aren't wanted: lead-in, master and area TOCs
@@ -407,7 +407,7 @@ def needed_ranges(disc, total_sectors: int, areas: list | None) -> list[tuple[in
 
 
 def fetch(host: str, port: int, path: str | os.PathLike, ranges: list[tuple[int, int]] | None = None,
-          retries: int = 3, progress=None, chunk: int = MAX_BLOCK * 4, backoff: float = 1.0,
+          retries: int = 3, progress: Callable[[int, int], None] | None = None, chunk: int = MAX_BLOCK * 4, backoff: float = 1.0,
           min_rate: float = MIN_FETCH_RATE, grace: float = FETCH_GRACE) -> int:
     """Copy sectors from a SACD Ripper server into a local plain (2048-byte) ISO file.
 
@@ -461,7 +461,7 @@ def fetch(host: str, port: int, path: str | os.PathLike, ranges: list[tuple[int,
                         if (disc.sectors, disc.master_toc) != ident:     # a different disc: don't splice it into this one
                             log.error("the disc changed on reconnect (size %d -> %d sectors, or a different "
                                       "master TOC)", total, disc.sectors)
-                            raise RemoteError(f"{host}:{port}: the disc changed during the copy")
+                            raise RemoteError(f"{host}:{port}: the disc changed during the copy") from None
                         continue
                     failures = 0
                     out.seek(lsn * SECTOR_SIZE)
@@ -479,7 +479,7 @@ def fetch(host: str, port: int, path: str | os.PathLike, ranges: list[tuple[int,
     return total
 
 
-def read_remote_toc(host: str, port: int):
+def read_remote_toc(host: str, port: int) -> tuple[Any, int]:
     """(Disc, total sectors) of the disc on a SACD Ripper server."""
     rd = RemoteDisc(host, port)
     try:
@@ -488,7 +488,9 @@ def read_remote_toc(host: str, port: int):
         rd.close()
 
 
-def fetch_temp(host: str, port: int, workdir: str | os.PathLike, want_area, progress=None):
+def fetch_temp(host: str, port: int, workdir: str | os.PathLike,
+               want_area: Callable[[Any], bool],
+               progress: Callable[[int, int], None] | None = None) -> tuple[str, Any]:
     """Fetch what's needed to convert the areas selected by `want_area(area)` into a temporary
     sparse ISO in `workdir`. Returns (path, Disc); the caller deletes the file."""
     disc, total = read_remote_toc(host, port)
@@ -503,7 +505,7 @@ def fetch_temp(host: str, port: int, workdir: str | os.PathLike, want_area, prog
 class RateMeter:
     """Formats 'n%  x MB/s' progress lines for fetch()."""
 
-    def __init__(self, write, every: float = 1.0):
+    def __init__(self, write: Callable[[str], Any], every: float = 1.0) -> None:
         self.write, self.every, self.t0, self.last = write, every, time.time(), 0.0
 
     def __call__(self, done: int, total: int) -> None:
@@ -541,7 +543,7 @@ class PS3Simulator:
     def __init__(self, iso: str | os.PathLike, host: str = "127.0.0.1", port: int = DEFAULT_PORT, *,
                  rate: float = 0, latency: float = 0, drop_after: int = 0, fail_lsn: int | None = None,
                  no_disc: bool = False, over_return: int = 0, disc_size: int | None = None,
-                 idle_timeout: float = 60.0, log=None):
+                 idle_timeout: float = 60.0, log: Callable[[str], Any] | None = None) -> None:
         self.iso = iso
         self.rate, self.latency, self.drop_after, self.fail_lsn = rate, latency, drop_after, fail_lsn
         self.no_disc = no_disc
@@ -553,7 +555,7 @@ class PS3Simulator:
         sim = self
 
         class Handler(socketserver.BaseRequestHandler):
-            def handle(self):
+            def handle(self) -> None:
                 sim._session(self.request)
 
         class Server(socketserver.TCPServer):
@@ -580,7 +582,7 @@ class PS3Simulator:
     def __enter__(self) -> PS3Simulator:  # noqa: PYI034 (Self needs Python 3.11)
         return self.start()
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(self, *exc: object) -> None:
         self.stop()
 
     def _session(self, sock: socket.socket) -> None:
