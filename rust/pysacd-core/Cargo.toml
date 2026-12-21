@@ -6,6 +6,11 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license = "GPL-2.0-or-later"
+build = "build.rs"
+
+[features]
+# The FrameSource over the scarletbook C library (needs SCARLETBOOK_DIR, see build.rs).
+scarletbook = []
 
 [dependencies]
 dsd2pcm = { version = "=0.2.1", default-features = false }
