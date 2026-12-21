@@ -73,9 +73,9 @@ fn run_trait_matches_direct_call() {
         .collect();
     let per = c.samples_per_frame() * 2;
     let mut direct = vec![0i32; 2 * per];
-    c.convert(Some(&dsd[..fb]), &dsd[fb..3 * fb], Some(&dsd[3 * fb..]), 5, &mut direct).unwrap();
+    let clipped = c.convert(Some(&dsd[..fb]), &dsd[fb..3 * fb], Some(&dsd[3 * fb..]), 5, &mut direct).unwrap();
     let mut via = vec![0i32; 2 * per];
-    RunConverter::convert(&mut c, &dsd, 5, 1, 2, 1, &mut via).unwrap();
+    assert_eq!(RunConverter::convert(&mut c, &dsd, 5, 1, 2, 1, &mut via).unwrap(), clipped);
     assert_eq!(direct, via);
     assert!(RunConverter::convert(&mut c, &dsd[1..], 5, 1, 2, 1, &mut via).is_err());
 }
