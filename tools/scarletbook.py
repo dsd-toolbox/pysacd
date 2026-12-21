@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fetch and verify the scarletbook-rs C library that pysacd links statically (#85).
+"""Fetch and verify the scarletbook-rs C library that the C engine links statically (#85)
+and the Rust core's `scarletbook` feature links dynamically.
 
     python3 tools/scarletbook.py fetch --dest DIR [--cc CC | --target TARGET] [--archive FILE]
     python3 tools/scarletbook.py target [--cc CC]
@@ -166,7 +167,7 @@ def unpack(archive: Path, top: str, dest: Path) -> None:
     outside top/ (the archive was checked against the pin, but stay strict anyway). From
     scarletbook 0.6.0 the archive also holds a symbolic link from the shared library's old name
     to its versioned file; such a link, to a regular file beside it in the archive, is accepted
-    and left out: pysacd links lib/libscarletbook_ffi.a only. Any other link is refused."""
+    and left out: the C engine links lib/libscarletbook_ffi.a, the Rust feature lib/libscarletbook_ffi.so.2. Any other link is refused."""
     with tarfile.open(archive, "r:gz") as tar:
         members, links = [], []
         for m in tar.getmembers():
