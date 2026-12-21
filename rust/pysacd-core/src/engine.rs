@@ -316,7 +316,8 @@ fn worker_main<B, E, W>(
             work(&mut w, &mut slot.batch)?;
             let mut st = sh.lock();
             let n = st.done.len() as u64;
-            st.done[(slot.seq % n) as usize] = Some(slot);
+            let idx = (slot.seq % n) as usize;
+            st.done[idx] = Some(slot);
             drop(st);
             sh.cv_done.notify_all();
         }
