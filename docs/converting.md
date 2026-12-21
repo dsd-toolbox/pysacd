@@ -103,7 +103,7 @@ How it works:
     threads decodes DST ahead of it, and groups them into batches of 32 frames. Where a DSDIFF
     output keeps the DST frames as stored (edit master, `-p` without `-c`), scarletbook hands
     out each position's stored frame next to its decoded audio, from the same read.
-  - **Worker pool** (`-j` for `pysacd convert`, `--threads` for `pysacd-extract`; the CPU count by default; one worker when plain
+  - **Worker pool** (`-j` for `pysacd convert`, `--threads` for `pysacd-extract`; by default, the CPU count, or on Linux the number of CPUs the process may run on, e.g. under `taskset` or a cpuset; one worker when plain
     DSD goes to DSF or DSDIFF, where there is nothing to decode or filter, #137): converts DSD
     to PCM and lays out DSF blocks. scarletbook's decoding pool has one thread fewer, so the reader,
     which works on every frame, has a CPU of its own (#94).
@@ -202,7 +202,7 @@ pysacd convert --salvage damaged.iso
   decode as 0x55 filler, so every track keeps its length and timing. (A DSDIFF file that keeps
   DST, `pysacd-extract -p` without `-c`, leaves missing frames out, as it always has.)
 - A sector that the file or drive can't deliver is read as zeros instead of ending the run, for
-  an image of plain 2048-byte sectors. After 32 unreadable sectors in a row, the source is
+  an image of plain 2048-byte sectors when no `-I` ISO copy is written in the same pass. After 32 unreadable sectors in a row, the source is
   asked about sectors further ahead (32, 64, 128 ... on), and once one reads, the end of the run is
   found by halving: at most about 50 reads for a run in a block of 1024 sectors. Sectors inside that
   span that would in fact have read are zeroed with the run: a trade for the bound.
