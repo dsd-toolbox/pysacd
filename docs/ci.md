@@ -83,3 +83,11 @@ OIDC for Codecov or Scorecard), cache pip and cargo downloads, and set `timeout-
 4. **Pin and bound every workflow job.** Use full commit SHAs for actions, minimal `permissions`,
    dependency caching, and an explicit `timeout-minutes` under 6 hours.
 5. **Update this table** in the same pull request that adds, moves or removes a job.
+
+## See also
+
+- [Development guide](development.md)
+- [Security](security.md)
+- [Contributing](../CONTRIBUTING.md)
+
+Part of the [DSD Toolbox](https://github.com/dsd-toolbox/dsd-toolbox).
