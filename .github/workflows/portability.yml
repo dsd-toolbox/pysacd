@@ -73,6 +73,10 @@ jobs:
   macos:
     name: tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # GitHub Actions budget: a newer push replaces a macOS run still going (docs/pipeline-products.md).
+    concurrency:
+      group: ${{ github.workflow }}-macos-${{ github.ref }}
+      cancel-in-progress: true
     timeout-minutes: 30
     strategy:
       fail-fast: false
