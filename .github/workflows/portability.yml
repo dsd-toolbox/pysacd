@@ -201,7 +201,11 @@ jobs:
         env:
           PYTHONPATH: src
           PYTHONUTF8: "1"
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         run: |
+          # Git's bash puts its own ucrt64/bin (with another libwinpthread) at the front of PATH; the
+          # compiler's directory goes ahead of it again, as the PATH-order test requires
+          export PATH="$(cygpath -u "$MSYS2_LOCATION")/ucrt64/bin:$PATH"
           # the test dependencies, hash-locked (#14); `pip install -e .` would need make on PATH
           python -m pip install --require-hashes -r requirements-test.txt
           python -m pysacd --version
