@@ -250,7 +250,7 @@ def _throttle(url: str) -> None:
 def _get(url: str, contact: str | None, accept: str = "application/json", retries: int = 5,
          limit: int = MAX_JSON, deadline: float = JSON_DEADLINE,
          redirect_hosts: tuple[str, ...] | None = None) -> tuple[bytes, str]:
-    req = urllib.request.Request(url, headers={"User-Agent": _user_agent(contact), "Accept": accept})
+    req = urllib.request.Request(url, headers={"User-Agent": _user_agent(contact), "Accept": accept})  # noqa: S310 - _open() restricts to https
     for attempt in range(retries):
         _throttle(url)
         try:
@@ -492,7 +492,7 @@ def score_medium(release: dict, medium: dict, disc: Disc, area: Area) -> tuple[f
         return None
     diffs = []
     isrc_hits = 0
-    for mt, at in zip(tracks, area.tracks):
+    for mt, at in zip(tracks, area.tracks, strict=True):
         if mt.get("length"):
             diffs.append(abs(mt["length"] / 1000 - at.duration.seconds_float))
         if at.isrc and at.isrc in (mt.get("recording", {}).get("isrcs") or []):
@@ -559,8 +559,8 @@ def _via_stereo(releases: list[tuple[dict, str]], disc: Disc, area: Area, max_me
         return None                     # the stereo area must sit on the release's SACD stereo layer
     media = rel["media"]
     discs = physical_discs(media)
-    discno = next(n for m, n in zip(media, discs) if m is sm.medium)
-    mc = [m for m, n in zip(media, discs) if n == discno and "SACD" in (m.get("format") or "")
+    discno = next(n for m, n in zip(media, discs, strict=False) if m is sm.medium)
+    mc = [m for m, n in zip(media, discs, strict=False) if n == discno and "SACD" in (m.get("format") or "")
           and "multichannel" in (m.get("format") or "") and len(m.get("tracks") or []) == len(area.tracks)]
     if len(mc) != 1:
         return None

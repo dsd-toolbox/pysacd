@@ -461,7 +461,7 @@ def fetch(host: str, port: int, path: str | os.PathLike, ranges: list[tuple[int,
                         if (disc.sectors, disc.master_toc) != ident:     # a different disc: don't splice it into this one
                             log.error("the disc changed on reconnect (size %d -> %d sectors, or a different "
                                       "master TOC)", total, disc.sectors)
-                            raise RemoteError(f"{host}:{port}: the disc changed during the copy")
+                            raise RemoteError(f"{host}:{port}: the disc changed during the copy") from None
                         continue
                     failures = 0
                     out.seek(lsn * SECTOR_SIZE)
