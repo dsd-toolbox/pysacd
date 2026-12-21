@@ -114,5 +114,21 @@ impl PcmConverter {
     }
 }
 
+impl crate::run::PcmConverter for PcmConverter {
+    /// The run API's view: `dsd` holds `pre + n + post` frames (`pre` and `post` are 0 or 1 at
+    /// the edges of the area, more when the reader stages more context; only the nearest frame
+    /// on each side matters to the crate).
+    fn convert(&mut self, dsd: &[u8], tc0: u32, pre: usize, n: usize, post: usize, out: &mut [i32]) -> Result<(), String> {
+        let fb = self.frame_bytes();
+        if dsd.len() != (pre + n + post) * fb {
+            return Err(format!("{} DSD bytes for {pre}+{n}+{post} frames of {fb}", dsd.len()));
+        }
+        let before = (pre > 0).then(|| &dsd[(pre - 1) * fb..pre * fb]);
+        let after = (post > 0).then(|| &dsd[(pre + n) * fb..(pre + n + 1) * fb]);
+        let core = &dsd[pre * fb..(pre + n) * fb];
+        self.convert(before, core, after, u64::from(tc0), out).map(|_| ())
+    }
+}
+
 #[cfg(test)]
 mod tests;

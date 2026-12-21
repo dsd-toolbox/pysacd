@@ -56,3 +56,26 @@ fn bad_settings_are_refused() {
     assert!(PcmFilter::parse("fast").is_err());
     assert!(PcmCutoff::parse("wide").is_ok());
 }
+
+/// The run API's converter (`run::PcmConverter`) gives the samples of the direct call.
+#[test]
+fn run_trait_matches_direct_call() {
+    use crate::run::PcmConverter as RunConverter;
+    let s = PcmSettings { filter: PcmFilter::Pysacd, ..settings(88_200) };
+    let mut c = PcmConverter::new(&s, 2).unwrap();
+    let fb = c.frame_bytes();
+    let mut seed = 99u32;
+    let dsd: Vec<u8> = (0..4 * fb)
+        .map(|_| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as u8
+        })
+        .collect();
+    let per = c.samples_per_frame() * 2;
+    let mut direct = vec![0i32; 2 * per];
+    c.convert(Some(&dsd[..fb]), &dsd[fb..3 * fb], Some(&dsd[3 * fb..]), 5, &mut direct).unwrap();
+    let mut via = vec![0i32; 2 * per];
+    RunConverter::convert(&mut c, &dsd, 5, 1, 2, 1, &mut via).unwrap();
+    assert_eq!(direct, via);
+    assert!(RunConverter::convert(&mut c, &dsd[1..], 5, 1, 2, 1, &mut via).is_err());
+}
