@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["pysacd-core", "pysacd-ps3", "pysacd-cli", "pysacd-py"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.75"
+publish = false
