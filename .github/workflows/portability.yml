@@ -71,6 +71,7 @@ jobs:
         run: PYTHONPATH=src pytest -q tests
 
   macos:
+    if: github.event_name != 'push'  # no macOS minutes on every master push (budget)
     name: tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

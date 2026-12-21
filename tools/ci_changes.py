@@ -58,7 +58,7 @@ def parse_raw(output: str) -> list[str] | None:
     if len(fields) % 2:
         return None
     paths: list[str] = []
-    for meta, path in zip(fields[0::2], fields[1::2]):
+    for meta, path in zip(fields[0::2], fields[1::2], strict=False):
         parts = meta.lstrip(":").split()
         if len(parts) < 5 or not path:
             return None
