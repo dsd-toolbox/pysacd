@@ -8,3 +8,9 @@ publish.workspace = true
 license = "GPL-2.0-or-later"
 
 [dependencies]
+dsd2pcm = { version = "=0.2.1", default-features = false }
+flacenc = { version = "=0.5.1", default-features = false }
+
+[dev-dependencies]
+# Test only, never linked into the product: an independent FLAC decoder for the round trip.
+claxon = "=0.4.3"
