@@ -10,3 +10,5 @@ pub mod musicbrainz;
 pub mod tags;
 pub mod pcm;
 pub mod flac;
+#[cfg(feature = "scarletbook")]
+pub mod scarletbook;

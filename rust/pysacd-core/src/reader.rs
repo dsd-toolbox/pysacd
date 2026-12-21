@@ -636,6 +636,8 @@ pub struct AreaInfo {
 /// Status of a decoded frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameStatus {
+    /// A plain DSD frame, passed through.
+    Dsd,
     Decoded,
     Missing,
     /// A DST frame that does not decode (the DSD holds 0x55 filler).
