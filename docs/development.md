@@ -61,7 +61,14 @@ files (the link from the shared library's old name, in archives from 0.6.0, is l
 Makefile then links `lib/libscarletbook_ffi.a` into `_sacdconv` with the system libraries listed
 in the archive's `native-static-libs.txt`.
 
-- **Statically, not as a second shared library.** There is nothing extra to ship, find or load,
+The Rust core's optional `scarletbook` feature (`rust/pysacd-core`) does not use the static
+library: it carries its own copy of Rust's standard library, which would clash with the crate's.
+`build.rs` links `lib/libscarletbook_ffi.so.2` of the same pinned release dynamically, with an
+rpath to `SCARLETBOOK_DIR/lib`, so that directory must stay in place when the binary runs. CI's
+`rust-remote` job builds and tests the feature; its tests need `PYSACD_RUST_FIXTURES` and fail
+without it.
+
+- **Statically (the C engine), not as a second shared library.** There is nothing extra to ship, find or load,
   and the per-frame work stays inside one C library: no ctypes call per frame.
 - **The whole archive, then only what is exported.** The link takes every member of the archive
   (`--whole-archive`, `-force_load` on macOS), so all of scarletbook's `sb_*` functions are in

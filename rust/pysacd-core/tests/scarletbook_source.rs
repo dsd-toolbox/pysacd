@@ -1,6 +1,6 @@
 //! The scarletbook-backed `FrameSource` on the generated disc of `tools/rust_fixtures.py`
 //! (`PYSACD_RUST_FIXTURES` names the directory holding `base.iso`). Built only with the
-//! `scarletbook` feature; without the variable the tests say so and return.
+//! `scarletbook` feature; without the variable the tests fail: a skip here would hide a broken gate.
 
 #![cfg(feature = "scarletbook")]
 
@@ -15,10 +15,7 @@ use pysacd_core::scarletbook::ScarletbookSource;
 fn image() -> Option<PathBuf> {
     match std::env::var_os("PYSACD_RUST_FIXTURES") {
         Some(d) => Some(PathBuf::from(d).join("base.iso")),
-        None => {
-            eprintln!("PYSACD_RUST_FIXTURES not set: skipped");
-            None
-        }
+        None => panic!("PYSACD_RUST_FIXTURES not set: the scarletbook feature's tests need the generated disc (tools/rust_fixtures.py)"),
     }
 }
 
