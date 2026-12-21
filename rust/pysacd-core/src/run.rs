@@ -19,7 +19,9 @@ use crate::writers::{self, AreaInfo, Counters, OutFormat, OutputSpec, OutputWrit
 pub trait PcmConverter {
     /// `dsd` holds `pre + n + post` frames; write the PCM of the `n` core frames to `out`
     /// (`n * opf * channels` samples). The context frames let the filter see its neighbours.
-    fn convert(&mut self, dsd: &[u8], pre: usize, n: usize, post: usize, out: &mut [i32]) -> Result<(), String>;
+    /// `tc0` is the timecode of the first core frame (the filter of `pysacd` depends on it).
+    fn convert(&mut self, dsd: &[u8], tc0: u32, pre: usize, n: usize, post: usize, out: &mut [i32])
+        -> Result<(), String>;
 }
 
 /// Makes a worker's converter.
@@ -168,7 +170,7 @@ pub fn area_run<S: FrameSource + Send>(src: &mut S, spec: RunSpec<'_>) -> Result
                 if let (true, Some(c)) = (b.need_pcm, conv.as_mut()) {
                     slot.pcm.clear();
                     slot.pcm.resize(b.n * per_frame_pcm, 0);
-                    c.convert(&b.dsd, b.pre, b.n, b.post, &mut slot.pcm)
+                    c.convert(&b.dsd, b.tc0, b.pre, b.n, b.post, &mut slot.pcm)
                         .map_err(|message| Inner::Convert { tc0: b.tc0, message })?;
                 }
                 Ok(())
