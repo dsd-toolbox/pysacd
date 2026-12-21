@@ -35,8 +35,10 @@ fn ids_and_arguments() {
     for bad in ["", "21800000-0000-4000-8000-00000000000G", "21800000-0000-4000-8000-0000000000011", "21800000000040008000000000000001"] {
         assert!(!is_mbid(bad), "{bad}");
     }
-    assert!(!is_mbid(&HYBRID.to_uppercase()));
-    assert_eq!(release_id_arg(&format!(" {} ", HYBRID.to_uppercase())).unwrap(), HYBRID);
+    let lettered = "0f0f0f0f-1111-4222-8333-44444444abcd";
+    assert!(is_mbid(lettered));
+    assert!(!is_mbid(&lettered.to_uppercase()));
+    assert_eq!(release_id_arg(&format!(" {} ", lettered.to_uppercase())).unwrap(), lettered);
     assert!(release_id_arg("nope").is_err());
 }
 
