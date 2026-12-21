@@ -5,7 +5,7 @@ Python package or its wheels.
 
 | Crate | Planned content |
 |---|---|
-| `pysacd-core` | metadata, naming and tag code |
+| `pysacd-core` | metadata, naming and tag code; `writers`: DSF (through a layout trait), DSDIFF, WAV and FLAC (through an encoder trait) output writers, ported from `csrc/sacdconv.c` (P1c) |
 | `pysacd-ps3` | PS3 protocol client |
 | `pysacd-cli` | command line |
 | `pysacd-py` | Python bindings |

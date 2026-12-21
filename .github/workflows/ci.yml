@@ -465,7 +465,7 @@ jobs:
 
       - name: Scan files and commit identities
         env:
-          PRIVATE_NAMES: ${{ vars.PRIVATE_NAMES }}
+          PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"

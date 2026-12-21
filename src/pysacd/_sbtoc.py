@@ -25,7 +25,7 @@ import logging
 import os
 import struct
 import threading
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NoReturn
 
 if TYPE_CHECKING:
     from .toc import Disc
@@ -99,7 +99,7 @@ _bound: Any = None
 _bind_lock = threading.Lock()
 
 
-def _lib():
+def _lib() -> Any:
     """The engine library, with the sb_* functions this module calls given their types."""
     global _bound
     with _bind_lock:
@@ -112,7 +112,7 @@ def _lib():
                 raise _native.NativeError(f"{struct.__name__} is {C.sizeof(struct)} bytes, scarletbook.h says {size}")
         H, S, P, U32, SIZE = C.c_void_p, C.c_int32, C.POINTER, C.c_uint32, C.c_size_t
 
-        def bind(name, restype, *argtypes):
+        def bind(name: str, restype: Any, *argtypes: Any) -> None:
             f = getattr(lib, name)
             f.restype, f.argtypes = restype, list(argtypes)
 
@@ -134,7 +134,7 @@ class SbFailure(Exception):
         self.status = status
 
 
-def _check(lib, status: int, what: str) -> int:
+def _check(lib: Any, status: int, what: str) -> int:
     if status < 0:
         name = (lib.sb_status_name(status) or b"?").decode(errors="replace")
         msg = (lib.sb_last_error_message() or b"").decode(errors="replace")
@@ -163,7 +163,7 @@ def _warning_text(code: str, slot: int, track: int, lsn: int) -> str:
     return f"{code} ({', '.join(where)})" if where else code
 
 
-def _on_log(_user, level, message):
+def _on_log(_user: Any, level: int, message: bytes | None) -> None:
     try:
         # at debug: what scarletbook warns about also comes back as the disc's warnings
         log.log(min(_LEVELS.get(level, logging.DEBUG), logging.DEBUG), "scarletbook: %s",
@@ -175,7 +175,7 @@ def _on_log(_user, level, message):
 _LOG_CALLBACK = LOG_FN(_on_log)     # one for every disc, alive as long as the module
 
 
-def _utf8_path(source) -> bytes | None:
+def _utf8_path(source: Any) -> bytes | None:
     """source as the UTF-8 path sb_disc_open_file takes, or None when it has none (bytes or
     undecodable names on POSIX: those go through a Python file object instead)."""
     path = os.fspath(source)
@@ -193,7 +193,7 @@ class SbImage:
     toc.SACDError when scarletbook rejects the image, OSError when reading it fails, NativeError
     when the engine can't be loaded."""
 
-    def __init__(self, source):
+    def __init__(self, source: Any) -> None:
         from . import _native
         from .toc import SACDError
 
@@ -218,7 +218,7 @@ class SbImage:
             self._fh, self._owns = source, False
         self._open_callbacks(self._fh)
 
-    def _open_file(self, path: bytes, source) -> bool:
+    def _open_file(self, path: bytes, source: Any) -> bool:
         """Open path with the library; False when it can't read it (an I/O error)."""
         lib = self._lib
         level = 4 if log.isEnabledFor(logging.DEBUG) else 0
@@ -248,12 +248,12 @@ class SbImage:
         _check(lib, lib.sb_disc_info(self._disc, C.byref(info)), "sb_disc_info")
         self.sector_size, self.sectors = info.sector_size, info.sectors
 
-    def _open_callbacks(self, fh) -> None:
+    def _open_callbacks(self, fh: Any) -> None:
         lib = self._lib
         self._lock = lock = threading.Lock()
         failure = self._failure
 
-        def read_at(_user, offset, buf, length):
+        def read_at(_user: Any, offset: int, buf: Any, length: int) -> int:
             # never raise into C (scarletbook.h: callbacks must not unwind)
             try:
                 with lock:
@@ -317,7 +317,7 @@ class SbImage:
             self._fh.close()
 
 
-def _check_toc(lib, status: int, what: str) -> None:
+def _check_toc(lib: Any, status: int, what: str) -> None:
     from .toc import SACDError
     try:
         _check(lib, status, what)
@@ -325,7 +325,7 @@ def _check_toc(lib, status: int, what: str) -> None:
         raise SACDError(str(e)) from e
 
 
-def _as_stored(frames: int, stored):
+def _as_stored(frames: int, stored: Any) -> Any:
     """scarletbook's frame count, written as the disc stores it when that's the same count: a
     stored 255:255:255 stays that (as sacd_extract and pysacd 0.2 print it in -P, cue, XML and
     DSDIFF markers), and a time scarletbook cut to the area's play time is written as cut."""
@@ -337,7 +337,7 @@ def _as_stored(frames: int, stored):
     return Timecode(frames // (60 * FRAME_RATE), frames // FRAME_RATE % 60, frames % FRAME_RATE)
 
 
-def _toc_bytes(lib, disc) -> bytes:
+def _toc_bytes(lib: Any, disc: Any) -> bytes:
     """The disc's sb_disc_toc layout: one call into 64 KiB, a second of the exact size when
     that is too small."""
     n = C.c_size_t()
@@ -371,7 +371,7 @@ class _Layout:
             self.fail(f"record sizes {self.sizes}, smaller than format 1.0's {_RECORD_SIZES}")
 
     @staticmethod
-    def fail(why: str):
+    def fail(why: str) -> NoReturn:
         raise SbFailure(-1, f"sb_disc_toc: {why}")
 
     def record(self, offset: int, size: int) -> int:
@@ -403,7 +403,7 @@ def _decode(raw: bytes | None) -> str | None:
     return raw.decode("utf-8", errors="replace") or None if raw else None
 
 
-def _build(lib, disc) -> Disc:
+def _build(lib: Any, disc: Any) -> Disc:
     from .toc import Area, Disc, Genre, Locale, Track
 
     L = _Layout(_toc_bytes(lib, disc))

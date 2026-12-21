@@ -145,7 +145,7 @@ class HybridDisc(MatchTest):
         rel = json.loads((FIXTURES / "release-hybrid.json").read_text())
         isrcs = [f"XXPYS2600{i:03d}" for i in range(1, 5)]
         for medium in rel["media"]:
-            for t, code in zip(medium["tracks"], isrcs):
+            for t, code in zip(medium["tracks"], isrcs, strict=False):
                 t["recording"]["isrcs"] = [code]
         disc, _, mc = _disc([x + 5 for x in STEREO], MC_AREA)
         disc.stereo = _area([x + 5 for x in STEREO], False, isrcs)

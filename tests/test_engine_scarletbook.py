@@ -170,7 +170,7 @@ class Engine(unittest.TestCase):
         self.assertEqual(len(dst.dst_index), 60)
         self.assertEqual((dsf.frames_written, dsf.frames_missing, dsf.dst_errors), (30, 0, 0))
         em = (self.dir / "em.dff").read_bytes()
-        for (off, length), f in zip(dst.dst_index, frames):
+        for (off, length), f in zip(dst.dst_index, frames, strict=False):
             self.assertEqual(em[off:off + length], f)
 
     def test_wrong_area_is_refused(self):
@@ -233,7 +233,7 @@ class ProvisionalStarts(unittest.TestCase):
             iso.write_bytes(h.image)
             try:
                 disc = read_toc(iso)
-            except Exception:  # noqa: BLE001, S112 - an unreadable TOC: nothing to extract
+            except Exception:  # noqa: BLE001 - an unreadable TOC: nothing to extract
                 continue
             for area in disc.areas:
                 for i in range(1, len(area.tracks)):
