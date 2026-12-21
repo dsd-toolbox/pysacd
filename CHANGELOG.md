@@ -19,6 +19,12 @@ behaviour, and a patch version only adds or fixes. Each release on
   (see [the PS3 protocol](docs/ps3-protocol.md#the-rust-port)). Fuzz entry points with a seeded mutation test.
   Not used by the Python package yet.
 
+### Changed
+
+- The engine links scarletbook 1.4.0 (was 1.3.4): the same C ABI 2. 1.4.0 adds a stop flag pysacd does not
+  use. The pin now names the library's repository under dsd-toolbox, where the provenance of 1.4.0 is
+  published; CI's `scarletbook provenance` job could not find the attestations of 1.3.4 there.
+
 ## [0.6.1] - 2026-12-18
 
 ### Added
