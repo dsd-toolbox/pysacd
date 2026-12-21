@@ -1,17 +1,17 @@
 {
   "comment": "The scarletbook-rs C library the C engine links statically (#85) and the Rust core's `scarletbook` feature links as a shared library (rust/pysacd-core/build.rs). Every build checks the downloaded archive against these SHA-256 digests; CI also checks each one's signed build provenance (tools/scarletbook.py attest). To move to another release, see docs/development.md, 'The scarletbook library'.",
-  "repository": "aclater/scarletbook-rs",
-  "version": "1.3.4",
+  "repository": "dsd-toolbox/scarletbook-rs",
+  "version": "1.4.0",
   "abi": 2,
-  "commit": "274e0ba951c4e832ed7ce0e87f6b1fe533218cb5",
+  "commit": "fb690ac2e63391f5a7c677f47a7d1bc96dc1c81a",
   "signer_workflow": ".github/workflows/release.yml",
   "assets": {
-    "aarch64-apple-darwin": "135fed2123474840ae8ac1ae1a5df496819d760c8df03d1906d3a4f3e0785348",
-    "aarch64-unknown-linux-gnu": "71f8a30d854af64bbe37d41e89d54c307da7522a428d9e2a83a7804c2fd5e952",
-    "aarch64-unknown-linux-musl": "b974444dca851eaec67320e5a099a6896f26a33091f501d0800fd46809403906",
-    "x86_64-apple-darwin": "97cca51f7b12eeb0dc32e671306b9c18e5425ae5e69ee05cbcfbc2c164cbf9c1",
-    "x86_64-pc-windows-gnu": "4c5c509437cce83ef64221b1f3801a61f167e4a5f2f69269acf1cd9f2da5a177",
-    "x86_64-unknown-linux-gnu": "438db0a0d6656dc649e6604af2eb90821b40f2dbb57c7144fbe6e65924dd883c",
-    "x86_64-unknown-linux-musl": "84eb16ec4707bb8104e12e5de8a0f1545231a6af3690662f32a7a649b8665d4a"
+    "aarch64-apple-darwin": "64c3e4cd99f3cf406ad5e2451bc674f9517c4f91bef528112939d4eb5a8e5ea7",
+    "aarch64-unknown-linux-gnu": "fb6c280dce321d16d9a4f4e84d140f9dd980bed7d58fb5e536efe1aa9e584d15",
+    "aarch64-unknown-linux-musl": "e4e00753b948ae73325a7a26ef4e43ff296a9c6fdfcb93537742cb411704829e",
+    "x86_64-apple-darwin": "3d130450d29f1d0296237625d5aa555ab435072f2f7c07ceeaec819ef41ec6bd",
+    "x86_64-pc-windows-gnu": "7b668ae99bb7d3767e62a495109c5bcab2d35d6dd98c0006af3a595100f5de7e",
+    "x86_64-unknown-linux-gnu": "bb905aba4f462333907aff53bba290143fced22d9c4587c72c2673747fc91071",
+    "x86_64-unknown-linux-musl": "11a1ae6de223c01ba9300a5afc8734f10817495aba5711e778e2fb20c98e02a5"
   }
 }
