@@ -375,7 +375,7 @@ impl ScarletbookSource {
         ctx: *mut ReadCtx,
         log_user: *mut Logger,
     ) -> Self {
-        let mut src = ScarletbookSource {
+        let src = ScarletbookSource {
             disc,
             token: Arc::new(TokenCell(Mutex::new(0))),
             cancel: cancel.clone(),
