@@ -1,0 +1,11 @@
+# disc_size_cap: transcript of pysacd.remote against the Python simulator (tools/remote_golden.py)
+op open
+op size !err
+op close
+conn
+C 08011000180000
+S 0801100000
+C 08041000180000
+S 0804108180800200
+C 08021000180000
+S 0802100000

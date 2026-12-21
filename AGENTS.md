@@ -19,17 +19,11 @@ PYTHONPATH=src pytest -q tests
 ```
 The docs change in the same pull request as the code (README, `docs/`, usage text).
 
-## Quality gates and where they run
-Per change: `.forgejo/workflows/ci.yml` on the lab runners. Before a release: `.forgejo/workflows/candidate-gate.yml` on a `v*-rc*` tag (the tag job makes it); `candidate-gate / verdict` must be green for the exact tagged commit. The plan is docs/release-test-plan.md.
+## Quality gates
+Every change runs the CI workflows in `.github/workflows`. The release test plan is docs/release-test-plan.md.
 
 ## Public text
 No host names, private addresses, local paths or personal details (CONTRIBUTING.md, "Rules that keep the project clean"). A public comment from an agent ends with `🤖 AI agent (Claude Code) · pysacd maintenance`.
 
 ## Clean room
-The repository states a clean-room rule for DST (docs/clean-room.md; the decoder is scarletbook-rs's). Anything that touches that boundary is not reasoned about here: label the issue `needs: owner`.
-
-## Where the truth lives (pipeline, 1 Dec 2026)
-- Internal main of this repository is public main plus the merged, not yet released work. GitHub receives it by the mirror; nothing is merged on GitHub. Issues are worked on the internal twin here, never on GitHub.
-- The old `-dev` and `-work` repositories of this product are reference only. Do not push to them.
-- Never delete history (branch, tag, commit): decide, then move the branch under `archive/`.
-- The first job of a Developer here is the issue "Reconcile the local repositories with the public one" (it carries `RECONCILE-SURVEY.md`).
+The repository states a clean-room rule for DST (docs/clean-room.md). Do not read or reproduce code from other DST decoders. If a change might touch that boundary, stop and ask the maintainers in the issue.

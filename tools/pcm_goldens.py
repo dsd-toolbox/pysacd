@@ -113,7 +113,7 @@ def modulate(nbits: int, phase: tuple[float, float]) -> bytes:
         bit = 1 if integ >= 0.0 else 0
         prev = 1.0 if bit else -1.0
         out[i >> 3] |= bit << (7 - (i & 7))
-        for o, (c, s) in zip(osc, TONES):
+        for o, (c, s) in zip(osc, TONES, strict=False):
             o[0], o[1] = o[0] * c - o[1] * s, o[0] * s + o[1] * c
     return bytes(out)
 

@@ -158,7 +158,7 @@ def _first_difference(a: Path, b: Path) -> dict:
             if not x and not y:
                 break
             if x != y:
-                for i, (p, q) in enumerate(zip(x, y)):
+                for i, (p, q) in enumerate(zip(x, y, strict=False)):
                     if p != q:
                         first = pos + i if first is None else first
                         count += 1

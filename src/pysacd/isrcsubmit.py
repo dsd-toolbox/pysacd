@@ -90,7 +90,7 @@ def plan(match: musicbrainz.Match, area: Area, contact: str | None, check_global
         raise musicbrainz.MBError(f"medium has {len(mtracks)} tracks, the disc area {len(area.tracks)}")
     p = Plan(match.release_id, match.medium.get("format") or "?")
     seen: dict[str, int] = {}
-    for n, (mt, at) in enumerate(zip(mtracks, area.tracks), 1):
+    for n, (mt, at) in enumerate(zip(mtracks, area.tracks, strict=True), 1):
         rec = mt.get("recording") or {}
         rid = rec.get("id") if isinstance(rec.get("id"), str) and MBID_RE.fullmatch(rec["id"]) else None
         title = str(mt.get("title") or rec.get("title") or "")[:200]
@@ -200,7 +200,7 @@ def _expires_in(v) -> float:
 
 
 def _token_request(params: dict, contact: str | None) -> dict:
-    req = urllib.request.Request(_oauth_base() + "/token", data=urllib.parse.urlencode(params).encode(),
+    req = urllib.request.Request(_oauth_base() + "/token", data=urllib.parse.urlencode(params).encode(),  # noqa: S310 - _open() restricts to https
                                  headers={"User-Agent": musicbrainz._user_agent(contact)})
     try:
         # The body carries the client secret (and a code or refresh token): no redirects
@@ -269,7 +269,7 @@ def submit(p: Plan, contact: str | None, user: str | None = None, token_path: Pa
     else:
         raise musicbrainz.MBError("not signed in: run `pysacd mb-login`, or pass --mb-user for digest auth")
     musicbrainz._throttle(url)
-    req = urllib.request.Request(url, data=body(p), headers=headers, method="POST")
+    req = urllib.request.Request(url, data=body(p), headers=headers, method="POST")  # noqa: S310 - _open() restricts to https
     try:
         # Credentials go with this request: no redirects, so they never reach another URL
         end = time.monotonic() + musicbrainz.JSON_DEADLINE

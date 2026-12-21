@@ -362,8 +362,8 @@ def encode_frame(dsd: bytes, channels: int, fr: Frame | None = None, fallback: b
                 if pmap[c][j] == t:
                     mask[c, max(int(pst[c, j]), half_len[c]):int(pst[c, j + 1])] = True
         entries.append(_design_ptable(stats[0][mask], stats[1][mask], plens[t]))
-    assert all(len(e) == n and all(1 <= v <= 128 for v in e) for e, n in zip(entries, plens))
-    assert all(e == [128] for e, n in zip(entries, plens) if n == 1), "one-entry ptables are 128"
+    assert all(len(e) == n and all(1 <= v <= 128 for v in e) for e, n in zip(entries, plens, strict=False))
+    assert all(e == [128] for e, n in zip(entries, plens, strict=False) if n == 1), "one-entry ptables are 128"
     plen_a = np.array(plens, np.int32)
     ptab_a = np.zeros((len(plens), 64), np.int32)
     for t, e in enumerate(entries):

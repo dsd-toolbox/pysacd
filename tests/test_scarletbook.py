@@ -449,9 +449,21 @@ class BuildRefusesNoScarletbook(unittest.TestCase):
     @unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("nm"), "Linux, with nm")
     def test_engine_without_sb_functions_is_refused(self):
         # a real shared library that isn't the engine: one of Python's own extension modules
-        import _ctypes
+        # (_ctypes may be built into the interpreter and have no __file__)
+        import importlib
+        src = None
+        for name in ("_ctypes", "_struct", "math", "_json", "_socket"):
+            try:
+                path = getattr(importlib.import_module(name), "__file__", None)
+            except ImportError:
+                continue
+            if path and path.endswith((".so", ".dylib")):
+                src = path
+                break
+        if src is None:
+            self.skipTest("no extension module with a shared-library file")
         foreign = self.tmp / "_sacdconv.so"
-        shutil.copyfile(_ctypes.__file__, foreign)
+        shutil.copyfile(src, foreign)
         done = self.make("check-engine", f"LIB={foreign}")
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("does not export sb_", done.stderr)
