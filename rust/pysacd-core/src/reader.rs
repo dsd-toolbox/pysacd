@@ -1146,7 +1146,7 @@ impl AreaReader {
                 self.log_missing(miss_from, number);
                 miss_from = u32::MAX;
             }
-            let dsd_opt: Option<&[u8]> = if audio { Some(&dsd_buf[..]) } else { None };
+            let dsd_opt: Option<&[u8]> = if audio && !missing { Some(&dsd_buf[..]) } else { None };
             self.stage_frame(number, &stored[..stored_len], is_dst, missing, dsd_opt, bad, sink)?;
             self.next_tc = number + 1;
             if k % 32 == 0 {
