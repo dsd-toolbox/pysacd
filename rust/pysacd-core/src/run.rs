@@ -8,7 +8,7 @@
 //! library; `area_run` makes one per worker through [`RunSpec::make_converter`].
 
 use std::fmt;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use crate::area::Plan;
 use crate::engine::{self, Config, ProgressFn, RunError};
@@ -20,8 +20,9 @@ pub trait PcmConverter {
     /// `dsd` holds `pre + n + post` frames; write the PCM of the `n` core frames to `out`
     /// (`n * opf * channels` samples). The context frames let the filter see its neighbours.
     /// `tc0` is the timecode of the first core frame (the filter of `pysacd` depends on it).
+    /// Returns the number of samples clipped to 24 bits.
     fn convert(&mut self, dsd: &[u8], tc0: u32, pre: usize, n: usize, post: usize, out: &mut [i32])
-        -> Result<(), String>;
+        -> Result<u64, String>;
 }
 
 /// Makes a worker's converter.
@@ -80,6 +81,8 @@ pub struct OutputResult {
 pub struct RunReport {
     pub area: AreaReport,
     pub counters: Counters,
+    /// Samples clipped to 24 bits over the whole run (`pcm_clipped`).
+    pub pcm_clipped: u64,
     /// One per output, in the order of [`RunSpec::outputs`].
     pub outputs: Vec<OutputResult>,
 }
@@ -140,6 +143,7 @@ pub fn area_run<S: FrameSource + Send>(src: &mut S, spec: RunSpec<'_>) -> Result
 
     let mut writers: Vec<OutputWriter> = outputs.into_iter().map(|o| OutputWriter::new(o, area)).collect();
     let mut counters = Counters::default();
+    let pcm_clipped = AtomicU64::new(0);
     let per_frame_pcm = area.opf * area.channels;
     let cfg = Config { threads: plan.workers, ncpus: plan.workers, total: plan.frames_total, cancel, progress };
     let mut report: Option<AreaReport> = None;
@@ -170,8 +174,10 @@ pub fn area_run<S: FrameSource + Send>(src: &mut S, spec: RunSpec<'_>) -> Result
                 if let (true, Some(c)) = (b.need_pcm, conv.as_mut()) {
                     slot.pcm.clear();
                     slot.pcm.resize(b.n * per_frame_pcm, 0);
-                    c.convert(&b.dsd, b.tc0, b.pre, b.n, b.post, &mut slot.pcm)
+                    let clipped = c
+                        .convert(&b.dsd, b.tc0, b.pre, b.n, b.post, &mut slot.pcm)
                         .map_err(|message| Inner::Convert { tc0: b.tc0, message })?;
+                    pcm_clipped.fetch_add(clipped, Ordering::Relaxed);
                 }
                 Ok(())
             },
@@ -229,7 +235,7 @@ pub fn area_run<S: FrameSource + Send>(src: &mut S, spec: RunSpec<'_>) -> Result
             dst_count: w.dst_count,
         })
         .collect();
-    Ok(RunReport { area: area_report, counters, outputs })
+    Ok(RunReport { area: area_report, counters, pcm_clipped: pcm_clipped.into_inner(), outputs })
 }
 
 #[cfg(test)]
