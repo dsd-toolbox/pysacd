@@ -18,13 +18,15 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 
 
 def norm(d):
-    return os.path.normcase(os.path.normpath(str(d)))
+    # resolved, so a temporary directory under a symlink (macOS /var) or a short name (Windows RUNNER~1)
+    # compares equal to the compiler's resolved directory
+    return os.path.normcase(os.path.normpath(str(Path(d).resolve())))
 
 
 def misordered(path, cc):
     """The directories before the compiler's on `path` that hold a libwinpthread DLL (none: fine)."""
     dirs = [norm(d) for d in path.split(os.pathsep) if d]
-    cc_dir = norm(Path(cc).resolve().parent)
+    cc_dir = norm(Path(cc).parent)
     if cc_dir not in dirs:
         return []
     return [d for d in dirs[:dirs.index(cc_dir)] if (Path(d) / "libwinpthread-1.dll").is_file()]
@@ -43,7 +45,8 @@ class PathOrder(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "the DLL search is Windows'")
     def test_compiler_is_ahead_of_any_other_libwinpthread(self):
-        cc = shutil.which(os.environ.get("CC") or "cc") or shutil.which("gcc")
+        # gcc first: the workflows put MSYS2's gcc.exe ahead; a bare `cc` may be another toolchain's, further down PATH
+        cc = shutil.which(os.environ.get("CC") or "gcc") or shutil.which("cc")
         if not cc:
             self.skipTest("no C compiler on PATH")
         self.assertEqual(misordered(os.environ["PATH"], cc), [])
