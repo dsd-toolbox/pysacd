@@ -61,6 +61,35 @@ fn rate_of(hz: u32) -> Result<PcmRate, String> {
     }
 }
 
+/// The dsd2pcm release `dsd2pcm.lock` pins and `Cargo.toml` requires with `=`: the Rust crate is
+/// linked at build time, so there is no run-time ABI to query (the C engine's `abi` field is for
+/// its static library). `tests::pin_matches_lock` keeps the three in step.
+pub const DSD2PCM_VERSION: &str = "0.2.1";
+
+/// 1:1 with the C engine's `sacdconv_dsd2pcm_version_ok`: `MAJOR.MINOR.PATCH` (digits only) of
+/// release 0.2.0 or later; a pre-release (`-...`) passes only with `allow_prerelease`; build
+/// metadata (`+...`) is fine.
+pub fn version_ok(v: &str, allow_prerelease: bool) -> bool {
+    let (core, rest) = match v.find(['-', '+']) {
+        Some(i) => v.split_at(i),
+        None => (v, ""),
+    };
+    let parts: Vec<&str> = core.split('.').collect();
+    if parts.len() != 3 || parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())) {
+        return false;
+    }
+    let num = |p: &str| p.parse::<u64>().ok().filter(|&n| n <= 100_000);
+    let (Some(major), Some(minor), Some(_)) = (num(parts[0]), num(parts[1]), num(parts[2])) else {
+        return false;
+    };
+    if let Some(pre) = rest.strip_prefix('-') {
+        if !allow_prerelease || pre.is_empty() {
+            return false;
+        }
+    }
+    major > 0 || minor >= 2
+}
+
 /// One converter; one per worker thread.
 pub struct PcmConverter {
     conv: Converter,
@@ -70,6 +99,9 @@ pub struct PcmConverter {
 
 impl PcmConverter {
     pub fn new(settings: &PcmSettings, channels: usize) -> Result<Self, String> {
+        if !version_ok(DSD2PCM_VERSION, false) {
+            return Err(format!("pysacd requires a dsd2pcm release, 0.2.0 or later; this build has {DSD2PCM_VERSION}"));
+        }
         let ch = u8::try_from(channels).map_err(|_| format!("{channels} channels"))?;
         let gain = Gain::from_db(settings.gain_db).map_err(|e| e.to_string())?;
         let cutoff = match settings.cutoff {
