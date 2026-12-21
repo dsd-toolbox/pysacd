@@ -14,7 +14,8 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 - `rust/pysacd-remote`: the SACD Ripper client and simulator in Rust, with golden transcripts of
   the Python client's requests, `ps3sim` and a `pysacd-remote` command line with `--json` progress
-  (see [the PS3 protocol](docs/ps3-protocol.md#the-rust-port)). Not used by the Python package yet.
+  (see [the PS3 protocol](docs/ps3-protocol.md#the-rust-port)). Fuzz entry points with a seeded mutation test.
+  Not used by the Python package yet.
 
 ## [0.6.1] - 2026-12-18
 

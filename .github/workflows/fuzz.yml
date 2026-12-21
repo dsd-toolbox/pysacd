@@ -3,8 +3,10 @@
 # itself (TOC, sectors, DST) is scarletbook-rs's, fuzzed in its own repository; this covers
 # pysacd's reader, batches, workers and writers around it, FLAC output included (flac-devel),
 # and with configured runs (#157) the ISO copy, cancellation, DSF chains and the run's options.
-# Pull requests get a short run; the weekly run is longer and keeps its corpus in the cache. A crash fails the job and uploads
-# the input; minimise it and add it to fuzz/regressions/fuzz_engine/.
+# Pull requests and pushes to master get a short run (120 s); the nightly run is longer (30 min)
+# and keeps its corpus in the action cache. A crash fails the job and uploads the input; minimise
+# it and add it to fuzz/regressions/fuzz_engine/.
+# Direct libFuzzer is used instead of ClusterFuzzLite (see docs/ci.md for the vetting notes).
 
 name: fuzz
 
@@ -12,13 +14,15 @@ on:
   pull_request:
     paths: ["csrc/**", "fuzz/**", "tests/sacdgen.py", "scarletbook.lock", "dsd2pcm.lock", "tools/dsd2pcm.py",
             "tools/mark_shstk.py", "Makefile", ".github/workflows/fuzz.yml"]
+  push:
+    branches: [master]
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 * * *"  # nightly batch
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # a new push supersedes the old PR run; main runs finish
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # a new push supersedes the old PR run; master runs finish
 
 permissions:
   contents: read
@@ -27,12 +31,13 @@ jobs:
   fuzz:
     name: libFuzzer (${{ matrix.harness }})
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         harness: [engine]
     env:
-      SECONDS_PER_RUN: ${{ github.event_name == 'pull_request' && 120 || 1800 }}
+      SECONDS_PER_RUN: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 120 || 1800 }}
     container:
       # Fedora 44, pinned by digest: the build and the tests run in Red Hat-derived userland;
       # the runner (Ubuntu, GitHub's only hosted Linux) only hosts the container.
@@ -54,8 +59,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Cache pip downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/pip-cache
+          key: fuzz-pip-py3.13-${{ hashFiles('requirements-test.txt') }}
+          restore-keys: fuzz-pip-py3.13-
+
       - name: Rust, pinned in dsd2pcm.lock (builds the dsd2pcm library)
-        run: python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+        run: |
+          python3 -I tools/dsd2pcm.py toolchain --dest "$RUNNER_TEMP/rust" >> "$GITHUB_PATH"
+          echo "PIP_CACHE_DIR=$RUNNER_TEMP/pip-cache" >> "$GITHUB_ENV"
 
       - name: Build the harness and the seed corpus
         # the seed generator uses the tests' DST encoder, which needs numpy
