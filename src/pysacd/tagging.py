@@ -183,11 +183,12 @@ def read_tags(path: str | os.PathLike, strict: bool = False) -> Tags:
     p = Path(path)
     try:
         if p.suffix.lower() == ".flac":
-            from mutagen.flac import FLAC
+            from mutagen.flac import FLAC, VCFLACDict
 
             f = FLAC(p)
             vorbis: Tags = {}
-            items: list[tuple[object, object]] = list(f.tags.items()) if f.tags is not None else []
+            tags = f.tags
+            items: list[tuple[object, object]] = list(tags.items()) if isinstance(tags, VCFLACDict) else []
             for key, value in items:
                 values = value if isinstance(value, list) else [value]   # mutagen versions differ
                 vorbis.setdefault(str(key).upper(), []).extend(str(v) for v in values)

@@ -19,6 +19,7 @@ import secrets
 import stat
 import sys
 from pathlib import Path
+from typing import BinaryIO
 
 FLAGS = (os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
          | getattr(os, "O_BINARY", 0))
@@ -93,7 +94,7 @@ def create(path: str | os.PathLike) -> int:
     return os.open(path, FLAGS, MODE)
 
 
-def open_new(path: str | os.PathLike):
+def open_new(path: str | os.PathLike) -> BinaryIO:
     """create() as a binary file object. If wrapping the descriptor fails, it is closed and
     the new file removed, so nothing leaks."""
     fd = create(path)

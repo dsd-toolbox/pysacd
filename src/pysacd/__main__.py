@@ -16,10 +16,10 @@ from .toc import Disc, SACDError, read_toc
 def _to_json(disc: Disc) -> dict:
     d = dataclasses.asdict(disc)
     d["manufacturer_info"] = disc.manufacturer_info.rstrip(b"\0").hex()
-    for area, ad in zip(disc.areas, d["areas"]):
+    for area, ad in zip(disc.areas, d["areas"], strict=True):
         ad["frame_format_name"] = area.frame_format_name
         ad["speaker_config"] = area.speaker_config
-        for track, td in zip(area.tracks, ad["tracks"]):
+        for track, td in zip(area.tracks, ad["tracks"], strict=True):
             td["start_seconds"] = track.start.seconds_float
             td["duration_seconds"] = track.duration.seconds_float
             del td["isrc_stored"]       # sacd_extract's view of `isrc`: not part of the TOC's JSON

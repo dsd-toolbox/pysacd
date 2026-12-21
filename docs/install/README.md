@@ -34,7 +34,7 @@ pip install pysacd
 pysacd --version                      # shows how the engine was built
 ```
 
-The wheel includes the engine, libFLAC and mutagen.
+The wheel includes the engine (with scarletbook and dsd2pcm linked statically), libFLAC and mutagen.
 
 Wheels are portable builds: the PCM conversion picks its SIMD level when it runs, with the same
 output on every CPU.
@@ -83,7 +83,7 @@ online with `gh auth login` and no `--bundle`. The
 
 On Linux or macOS, the build needs a C compiler and make, Rust (cargo 1.83 or later), and libFLAC
 for FLAC output. The build compiles the [dsd2pcm](https://github.com/dsd-toolbox/dsd2pcm-rs) C
-library (0.2.0 or later), which converts DSD to PCM, from the release source pinned in
+library (0.2.0 or later; pinned to 0.2.1), which converts DSD to PCM, from the release source pinned in
 `dsd2pcm.lock`, checked by its SHA-256.
 The sdist on PyPI carries that source; a git checkout downloads it. Either way cargo builds it
 offline: it needs nothing from crates.io.

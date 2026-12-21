@@ -82,7 +82,7 @@ The sector layout is detected by looking for `SACDMTOC` at LSN 510:
 ## Converting (`run_area`)
 
 `pysacd._native.run_area(image, iso_path, area, specs, pcm_rate=88200, gain_db=0.0, threads=0,
-..., pcm_filter=None, pcm_cutoff=None)` writes every file in `specs` (`OutputSpec`: format
+..., pcm_filter=None, pcm_cutoff=None, salvage=False)` writes every file in `specs` (`OutputSpec`: format
 `"dsf"`, `"dff"`, `"flac"` or `"wav"`, path, first and end frame) from one pass over the area; the
 [user guide](user-guide.md#use-it-as-a-library) has an example. For FLAC and WAV:
 
@@ -104,8 +104,10 @@ frame number (75 a second), and `reason` is `"missing"` (not found in the image;
 silence) or `"undecodable"` (a DST frame that doesn't decode; written as 0x55). At most 4096 are
 kept; `gaps_total` counts them all. `salvage=True` converts what a damaged image still holds
 ([salvage mode](converting.md#salvage-mode)): it lifts the limit on silence, and sectors that
-can't be read (the file's, or a `source` that raises) are taken as zeros and counted in
-`unreadable_sectors` instead of ending the run. In C, these are `sc_area_t.salvage`, `gaps`,
+can't be read (a `source` that raises, or a plain 2048-byte file when `source` and `iso_out`
+aren't set and there are outputs) are taken as zeros and counted in `unreadable_sectors` instead
+of ending the run. Raw-sector files (2054/2064 bytes) or runs with `iso_out` still stop on a read
+error. In C, these are `sc_area_t.salvage`, `gaps`,
 `gaps_cap`, `gaps_count` and `unreadable_sectors` (`csrc/sacdconv_api.h`).
 
 ## See also

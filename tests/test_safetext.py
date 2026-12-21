@@ -518,7 +518,7 @@ class Properties(unittest.TestCase):
             album = _random_text(rng, surrogates=False)
             titles = [_random_text(rng, surrogates=False) for _ in area.tracks]
             disc.text["album_title"] = album
-            for t, title in zip(area.tracks, titles):
+            for t, title in zip(area.tracks, titles, strict=False):
                 t.text = {"title": title}
             root = ET.fromstring(sbcompat.metadata_xml(disc))
             self.assertEqual(root.find("Album/Title").text or "",

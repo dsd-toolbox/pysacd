@@ -60,9 +60,23 @@ pysacd = ["py.typed"]
 line-length = 120
 target-version = "py310"
 
+[tool.ruff.lint]
+extend-select = ["B", "S"]
+ignore = ["S101"]    # asserts document type narrowing for mypy; the package does not rely on -O behaviour
+
+[tool.ruff.lint.per-file-ignores]
+# Developer tools, tests and build helpers run trusted local commands and use
+# assert by design; the S rules apply to the shipped package (src/).
+"tests/**" = ["S"]
+"tools/**" = ["S"]
+"scripts/**" = ["S"]
+"setup.py" = ["S"]
+
 [tool.mypy]
 python_version = "3.10"
 ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
 
 # CI's coverage leg (ci.yml): the Python package only, with branch coverage
 [tool.coverage.run]

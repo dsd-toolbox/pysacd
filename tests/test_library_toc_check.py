@@ -23,7 +23,7 @@ def run(*args: str) -> subprocess.CompletedProcess:
 def rows_of(text: str) -> dict[str, dict]:
     head, *lines = text.splitlines()
     cols = head.split("\t")
-    return {r["id"]: r for r in (dict(zip(cols, ln.split("\t"))) for ln in lines)}
+    return {r["id"]: r for r in (dict(zip(cols, ln.split("\t"), strict=False)) for ln in lines)}
 
 
 class LibraryTocCheck(unittest.TestCase):
