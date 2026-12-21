@@ -1,0 +1,5 @@
+# no_disc: transcript of pysacd.remote against the Python simulator (tools/remote_golden.py)
+op open !err
+conn
+C 08011000180000
+S 080110ffffffffffffffffff0100

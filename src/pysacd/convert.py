@@ -448,7 +448,7 @@ def _convert_area(img: SACDImage, iso: str, disc: Disc, area: Area, opts: Option
     dirs = sorted({p.parent for _, _, p in plan})
     _log(f"{label}: {len(plan)} tracks -> {', '.join(map(str, dirs))}")
     if opts.dry_run:
-        for t, tags, path in plan:
+        for t, _tags, path in plan:
             print(safetext.for_terminal(f"  {t.duration}  {path}"))
         return 0
 

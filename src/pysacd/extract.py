@@ -435,7 +435,7 @@ def plan_area(img, disc: Disc, area: Area, o: Opts, out_dir: Path, album_filenam
 
     if not o.templates:
         names = _distinct_names(out_dir, [n for _, n in groups], ext, taken)
-        groups = [(t, n) for (t, _), n in zip(groups, names)]
+        groups = [(t, n) for (t, _), n in zip(groups, names, strict=True)]
 
     chains: dict = {}
     chains_refused: dict = {}
@@ -540,7 +540,7 @@ def _dsf_chains(img, area: Area, groups, o: Opts) -> tuple[dict, dict]:
     refused: dict = {}
     run: list[int] = []
     carry = 0
-    for idx, (start, end, last) in enumerate(ranges):
+    for idx, (_start, end, last) in enumerate(ranges):
         run.append(idx)
         nxt = ranges[idx + 1] if idx + 1 < len(ranges) else None
         if nxt is not None and nxt[0] == end and last < ntracks - 1:
@@ -845,7 +845,7 @@ def _planned_tracks(disc: Disc, area: Area, o: Opts, folder: Path) -> dict[str, 
         taken = [sbcompat.make_filename(None, sbcompat.album_dir(disc, o.artist_flag), "dff")] \
             if o.output_dsdiff_em and ext == "dff" else []
         names = _distinct_names(folder, names, ext, taken)
-    return {Path(sbcompat.make_filename(None, n, ext)).stem: i for n, i in zip(names, idx)}
+    return {Path(sbcompat.make_filename(None, n, ext)).stem: i for n, i in zip(names, idx, strict=True)}
 
 
 class _FolderNames:
@@ -943,7 +943,7 @@ def _own_names(disc: Disc, area: Area, o: Opts, folder: Path, planned: dict[str,
     # a track's name alone (-t), and in a whole run, where equal names get " (2)" (#156)
     full = _distinct_names(folder, names, o.pcm or ("dff" if o.output_dsdiff else "dsf"), []) \
         if folder.is_dir() else names
-    for i, (name, in_full) in enumerate(zip(names, full)):
+    for i, (name, in_full) in enumerate(zip(names, full, strict=True)):
         for stem in {_stem(name), _stem(in_full)}:
             own.setdefault(stem, []).append(i)
     album = sbcompat.album_dir(disc, o.artist_flag)
