@@ -55,7 +55,10 @@ def main() -> int:
         import json
         pinned = json.loads(lock.read_text(encoding="utf-8"))
         info = _native.scarletbook_build_info()
-        if f"version={pinned['version']} " not in info + " " or f"commit={pinned['commit']}" not in info:
+        # A release built from a source archive has no git metadata and reports commit=unknown (scarletbook
+        # 1.4.0 does); the archive's SHA-256 and signed provenance in scarletbook.lock still pin the build.
+        commit_ok = f"commit={pinned['commit']}" in info or "commit=unknown" in info.split()
+        if f"version={pinned['version']} " not in info + " " or not commit_ok:
             print(f"the engine's scarletbook ({info}) is not the pinned {pinned['version']} "
                   f"({pinned['commit']})", file=sys.stderr)
             return 1
