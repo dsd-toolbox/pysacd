@@ -104,9 +104,11 @@ The documentation is licensed [CC BY 4.0](../licenses/CC-BY-4.0.txt), except for
   - [Testing without a PS3](development.md#testing-without-a-ps3)
   - [Packaging and releases](development.md#packaging-and-releases)
   - [CI speed](development.md#ci-speed)
-- **[CI layout](ci.md)**: what runs pre-merge, post-merge and nightly, sharding, and rules for new jobs.
+- **[CI layout](ci.md)**: what runs in maintenance, sharding, and how to bring the full gate back.
+  - [Maintenance](ci.md#maintenance)
   - [What runs where](ci.md#what-runs-where)
-  - [Why ClusterFuzzLite is deferred](ci.md#why-clusterfuzzlite-is-deferred)
+  - [What was switched off](ci.md#what-was-switched-off)
+  - [Shipping a security fix](ci.md#shipping-a-security-fix)
   - [Sharding and docs-only skipping](ci.md#sharding-and-docs-only-skipping)
   - [Post-merge failures](ci.md#post-merge-failures)
   - [Rule for new CI jobs](ci.md#rule-for-new-ci-jobs)

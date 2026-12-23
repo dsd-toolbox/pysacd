@@ -21,6 +21,8 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ### Changed
 
+- pysacd is in maintenance: security fixes only. CI runs when the code changes and once a week; the release
+  gates and the workflows that only serve a developing product are off (see [CI layout](docs/ci.md)).
 - The engine links scarletbook 1.4.0 (was 1.3.4): the same C ABI 2. 1.4.0 adds a stop flag pysacd does not
   use. The pin now names the library's repository under dsd-toolbox, where the provenance of 1.4.0 is
   published; CI's `scarletbook provenance` job could not find the attestations of 1.3.4 there.

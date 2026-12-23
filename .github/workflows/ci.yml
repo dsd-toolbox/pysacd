@@ -1,5 +1,5 @@
 # CI: lint, type-check, build the C engine and run the full portable test matrix.
-# Runs on push to master (post-merge), nightly, manual dispatch, and pull requests.
+# Runs on push to master (post-merge), weekly, manual dispatch, and pull requests.
 # ASan+UBSan and TSan are sharded by test file (tools/shard_tests.py) with merged
 # skip checks (tools/check_skips.py). See docs/ci.md.
 name: ci
@@ -9,7 +9,7 @@ on:
   push:
     branches: [master]
   schedule:
-    - cron: "37 2 * * *"  # nightly
+    - cron: "37 2 * * 3"  # weekly: master rarely changes (docs/ci.md, "Maintenance")
   workflow_dispatch:
 
 concurrency:

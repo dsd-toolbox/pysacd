@@ -1,40 +1,18 @@
-# Keeps the commit-SHA pins in .github/workflows and the Python dependencies
-# current.  Actions are pinned by SHA rather than tag so a moved tag can't
-# change what runs in CI.
+# Security updates only (docs/ci.md, "Maintenance"): a limit of 0 switches the weekly version
+# updates off; Dependabot still opens a pull request when an advisory affects a pinned version.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    # New releases wait two weeks before a PR is opened.
-    cooldown:
-      default-days: 14
-    groups:
-      actions:
-        patterns: ["*"]
+    open-pull-requests-limit: 0
     commit-message:
       prefix: ci
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 14
-    groups:
-      python:
-        patterns: ["*"]
+    open-pull-requests-limit: 0
     commit-message:
       prefix: deps
-  # Tools CI installs from PyPI by hash (.github/requirements): zizmor, semgrep.
-  - package-ecosystem: pip
-    directory: /.github/requirements
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 14
-    groups:
-      ci-tools:
-        patterns: ["*"]
-    commit-message:
-      prefix: ci

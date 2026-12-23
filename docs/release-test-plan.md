@@ -45,6 +45,9 @@ says which.
 
 ## 1. The suite on every platform
 
+The `portability`, `post-release` and docs workflows and the lab gate named in this plan are switched off in
+maintenance. Bring them back before a release: [CI layout](ci.md#shipping-a-security-fix).
+
 **What CI covers** on the release pull request (link its run in the sign-off):
 
 | Job | Platform | Python | What |

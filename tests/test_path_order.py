@@ -52,8 +52,7 @@ class PathOrder(unittest.TestCase):
         self.assertEqual(misordered(os.environ["PATH"], cc), [])
 
     def test_workflows_add_rust_before_the_compiler(self):
-        for name, compiler in (("portability.yml", "- name: Put the MinGW toolchain on PATH, ahead of Rust"),
-                               ("workflow.yml", "- uses: msys2/setup-msys2")):
+        for name, compiler in (("workflow.yml", "- uses: msys2/setup-msys2"),):
             with self.subTest(workflow=name):
                 text = (WORKFLOWS / name).read_text(encoding="utf-8")
                 rust = "- name: Rust, pinned in dsd2pcm.lock"

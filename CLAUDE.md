@@ -80,6 +80,9 @@ A toolkit for SACD (Scarletbook) disc images. It has four parts:
 
 ## Checks before every PR
 
+pysacd is in maintenance: `docs/ci.md` lists which CI checks run. semgrep, zizmor, dependency review, the
+AI review, `portability` and the scheduled docs and MusicBrainz runs named in this file are switched off.
+
 <!-- docs-run: skip="the checks before a pull request, on a source checkout; CI runs each of them" -->
 **Before every push run `make check`.** It runs `ruff check .`, `mypy src`, the engine build
 (warnings are errors), the CET mark check and `pytest -q tests`; `make lint` runs only ruff and
