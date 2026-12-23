@@ -80,7 +80,7 @@
     ]
   },
   {
-    "why": "Makes a real request to MusicBrainz, so pull requests don't depend on it; the weekly live-musicbrainz workflow runs it.",
+    "why": "Makes a real request to MusicBrainz, so CI doesn't depend on it; run it by hand (docs/development.md).",
     "reason": "live MusicBrainz test: set PYSACD_LIVE_MB=1",
     "jobs": [
       "tests",

@@ -564,6 +564,9 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 
 ## CI
 
+pysacd is in maintenance and most of these jobs are switched off; [CI layout](ci.md) says which run, why the rest are off and how to bring them back. This section
+describes the full set.
+
 GitHub's hosted Linux runners are Ubuntu only, so the jobs that build or test pysacd run inside
 a Red Hat-derived container, pinned by digest, and the runner only hosts it: Fedora 44 for the
 test suite on every Python (Fedora packages Python 3.10 to 3.15), the sanitizer, leak, fuzz,
@@ -933,6 +936,8 @@ run for 0.5.1, except where marked.
    DECISIONS.md in dsd-toolbox/dsd-toolbox.
 
 ## CI speed
+
+This describes the full set; [CI layout](ci.md) says what runs in maintenance.
 
 Pre-merge checks target under 10 minutes by running one Python interpreter (3.13), ASan + UBSan,
 LSan + valgrind, a short 120 s libFuzzer run and offline docs checks; docs-only pull requests skip

@@ -1,7 +1,7 @@
 """One real MusicBrainz lookup, to notice when the live ws/2 API stops fitting pysacd's parser.
 
 The rest of the suite never touches the network. This test is skipped unless
-PYSACD_LIVE_MB=1; the weekly `live-musicbrainz` workflow sets it. It sends a single request
+PYSACD_LIVE_MB=1; no workflow sets it, run it by hand. It sends a single request
 through pysacd's own client (so its throttle, User-Agent and response checks are what's tested),
 naming the repository as the contact, as MusicBrainz asks.
 

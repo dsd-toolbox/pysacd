@@ -39,7 +39,7 @@ GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
     ]),
     ("Internals", [
         ("development.md", "building, tests, CI, testing without a PS3, releases"),
-        ("ci.md", "what runs pre-merge, post-merge and nightly, sharding, and rules for new jobs"),
+        ("ci.md", "what runs in maintenance, sharding, and how to bring the full gate back"),
         ("release-test-plan.md", "what every release is tested with, and its sign-off"),
     ]),
     ("Project", [
