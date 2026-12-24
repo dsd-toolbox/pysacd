@@ -553,8 +553,8 @@ double precision ([converting](converting.md)).
 
 **What changes for users.** FLAC and WAV files come out with other bytes than 0.5.5's, so their
 checksums change; DSF, DSDIFF and ISO output is byte-identical. How the sound changes is measured,
-not estimated from sample differences: [quality](quality/README.md) compares each release with the
-previous one on the pinned dsd-measure suite. Within a release, the bytes are the same on every CPU,
+not estimated from sample differences: [quality](quality/README.md) compares 0.6.0 with the
+previous release. Within a release, the bytes are the same on every CPU,
 SIMD level and thread count, and wherever a track or range starts; the goldens test checks them at every SIMD level dsd2pcm offers.
 Building from source needs Rust (cargo 1.83 or later).
 

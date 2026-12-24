@@ -505,26 +505,12 @@ Its findings go in the release issue. Each is fixed or answered before the tag.
 
 ## 11. PCM quality comparison
 
-The release's PCM output measured against PREVIOUS's with the pinned suite
-([development](development.md#release-quality-comparison)): stereo FLAC and 5.1 WAV at 88.2 and
-176.4 kHz, SINAD (= -THD+N), THD, noise floor, alias rejection and the null depth between the two
-releases, each output checked to be 24-bit at the same rate for both.
-On the release commit, in the container of [step 1](#linux-x86-64) with `cargo`, `rust` and
-`ffmpeg-free` added, on one lab machine for both versions:
+Only when the release changes the PCM output, for example with another dsd2pcm: measure it against PREVIOUS's and publish the
+result ([development](development.md#release-quality-comparison)). The script of 0.6.0 used a retired tool and is gone, so
+such a release first needs a new one with [audioproof](https://github.com/dsd-toolbox/audioproof). *Expected:* no figure worse than PREVIOUS's; otherwise the tag
+is blocked unless DECISIONS.md in dsd-toolbox/dsd-toolbox explains and accepts it.
 
-<!-- docs-run: skip="release step 11: builds and measures two releases for about an hour" -->
-```sh
-python3 tools/quality_compare.py --previous PREVIOUS --candidate . --work ~/tmp/quality --out docs/quality/VERSION.md
-```
-
-Add the page to the table in `docs/quality/README.md`, commit both with the release, and link the
-page from the release's changelog section, which becomes the release notes. *Expected:* exit status
-0 and no figure flagged worse. A figure worse than PREVIOUS's by more than the suite's bound blocks
-the tag unless DECISIONS.md in dsd-toolbox/dsd-toolbox explains and accepts it; the page says why.
-Unlike the other steps, the version bump doesn't matter here: no figure depends on pysacd's
-version string. *Validated:* 2026-11-24 as trial runs, not published: 0.5.5 against the 0.6.0
-release branch with dsd-measure 0.1.1 and an unreleased dsd2pcm, and 0.5.5 against master (the old C
-filter) with dsd-measure 0.1.2; re-run 2026-11-25 on the dsd2pcm 0.2.0 tag with dsd-measure 0.1.3 (published as docs/quality/0.6.0.md); new from 0.6.0.
+If the PCM output is byte-identical to PREVIOUS's, write that down with the hashes, and this step is done.
 
 ## Sign-off
 
