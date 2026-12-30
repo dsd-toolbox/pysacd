@@ -4,10 +4,9 @@
 
 # PCM quality by release
 
-Each release from 0.6.0 measures its FLAC and WAV output against the release before it, with
-the same pinned measurement suite on the same machine and the same synthetic inputs. Each page is
-one table and one conclusion; a change beyond the suite's repeatability is flagged, and a worse one
-blocks the release unless it is explained.
+Release 0.6.0 measured its FLAC and WAV output against 0.5.5's, with one measurement suite on the same machine and the
+same synthetic inputs. The page is one table and one conclusion. It was made with the Python version of dsd-measure, which is
+retired; later comparisons use [audioproof](https://github.com/dsd-toolbox/audioproof), its successor in Rust.
 
 ## What is measured
 
@@ -17,7 +16,7 @@ test signals, wrapped into a one-track SACD image, into stereo FLAC and 5.1 WAV 
 the noise floor and alias rejection, and the null depth of the new release's output against the
 previous one's on a music-like test signal. Each output's word length and rate are read from the
 file, and the two releases are compared only when they match. A figure close to the measurement's
-own floor, or one that the 24-bit word length may limit, is marked. How to run it is
+own floor, or one that the 24-bit word length may limit, is marked. What comes next is
 in [development](../development.md#release-quality-comparison).
 
 ## Releases

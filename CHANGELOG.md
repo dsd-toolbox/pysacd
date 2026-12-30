@@ -21,6 +21,7 @@ behaviour, and a patch version only adds or fixes. Each release on
 
 ### Changed
 
+- The script that compared a release's PCM output with the previous one's (`tools/quality_compare.py`) is gone: it installed the Python version of dsd-measure, which is retired. Its successor is audioproof; see [development](docs/development.md#release-quality-comparison).
 - pysacd is in maintenance: security fixes only. CI runs when the code changes and once a week; the release
   gates and the workflows that only serve a developing product are off (see [CI layout](docs/ci.md)).
 - The engine links scarletbook 1.4.0 (was 1.3.4): the same C ABI 2. 1.4.0 adds a stop flag pysacd does not

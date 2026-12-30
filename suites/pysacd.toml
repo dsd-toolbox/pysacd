@@ -1,3 +1,6 @@
+# A record, not to be run: this suite measured release 0.6.0 with the Python version of dsd-measure 0.1.3, which is retired.
+# Its successor audioproof reads suites more strictly, so this file would need changes first.
+#
 # The pinned release quality suite for pysacd's PCM output (docs/development.md, "Release quality
 # comparison"). tools/quality_compare.py runs it on the previous release and on the candidate, on the
 # same machine, and writes docs/quality/<version>.md.
