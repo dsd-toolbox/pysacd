@@ -38,6 +38,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -46,6 +48,7 @@ LOCK = ROOT / "scarletbook.lock"
 STAMP = ".pysacd-scarletbook"       # in DEST: "<version> <target> <sha256>" of what was unpacked
 MAX_ARCHIVE = 64 << 20              # the archives are about 8 MB
 TIMEOUT = 60
+RETRY_WAITS = (5, 15, 30)           # seconds before the 2nd, 3rd and 4th try of a download
 
 
 class FetchError(Exception):
@@ -116,18 +119,41 @@ def tls_context() -> ssl.SSLContext:
     return ctx
 
 
-def download(url: str, dest: Path) -> None:
+def transient(e: OSError) -> bool:
+    """Whether a failed download is worth another try: the server's temporary errors (GitHub
+    answers 502 now and then), a timeout or a broken connection. Not a missing file, a bad
+    certificate or a name that doesn't resolve (a build without a network fails at once)."""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code in (408, 429, 500, 502, 503, 504)
+    reason = e.reason if isinstance(e, urllib.error.URLError) else e
+    return isinstance(reason, (ConnectionError, TimeoutError))
+
+
+def save_url(url: str, dest: Path, limit: int, timeout: int, context: ssl.SSLContext | None = None) -> None:
+    """Write url's content (at most limit bytes) to dest, trying again after a transient error."""
     if not url.startswith("https://"):
         raise FetchError(f"refusing a non-HTTPS URL: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": "pysacd-build"})
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=context) as r, open(dest, "wb") as f:  # nosemgrep: dynamic-urllib-use-detected  # https only, checked above
+                total = 0
+                while block := r.read(1 << 20):
+                    total += len(block)
+                    if total > limit:
+                        raise FetchError(f"{url}: larger than {limit} bytes")
+                    f.write(block)
+            return
+        except OSError as e:
+            if wait is None or not transient(e):
+                raise
+            print(f"downloading {url} failed: {e}; trying again in {wait} s", file=sys.stderr)
+            time.sleep(wait)
+
+
+def download(url: str, dest: Path) -> None:
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT, context=tls_context()) as r, open(dest, "wb") as f:  # nosemgrep: dynamic-urllib-use-detected  # https only, checked above
-            total = 0
-            while block := r.read(1 << 20):
-                total += len(block)
-                if total > MAX_ARCHIVE:
-                    raise FetchError(f"{url}: larger than {MAX_ARCHIVE} bytes")
-                f.write(block)
+        save_url(url, dest, MAX_ARCHIVE, TIMEOUT, tls_context())
     except OSError as e:
         hint = ""
         if sys.platform == "win32" and "CERTIFICATE_VERIFY_FAILED" in str(e):

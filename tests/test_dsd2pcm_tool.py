@@ -1,7 +1,8 @@
 """tools/dsd2pcm.py, the build's fetcher of the dsd2pcm C library: what it refuses.
 
 - obtain(): a file whose SHA-256 isn't the pinned one, wherever it comes from; the sdist's vendored
-  copy is taken before the cache and the network; only HTTPS URLs are fetched.
+  copy is taken before the cache and the network; only HTTPS URLs are fetched; a transient
+  download error is tried again, a permanent one is not.
 - unpack_source(): members outside the archive's top folder, absolute paths, "..", hard links,
   devices and FIFOs, and nested cargo configuration (the top-level one is left out); symbolic links are left out, not followed.
 - repo_tree() (the command-line tool's source for tools/pcm_goldens.py): refused unless its
@@ -12,13 +13,18 @@ Standard library only; nothing is downloaded.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.util
 import io
 import os
+import socket
+import ssl
 import tarfile
 import tempfile
 import unittest
+import urllib.error
+from email.message import Message
 from pathlib import Path
 from unittest import mock
 
@@ -38,6 +44,10 @@ t = load_tool()
 
 def sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
+
+
+def http_error(code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError("https://example.invalid/a", code, "an error", Message(), io.BytesIO())
 
 
 def make_tar(path: Path, members: list[tuple[str, str, bytes]]) -> Path:
@@ -107,6 +117,45 @@ class Obtain(unittest.TestCase):
                     t.obtain("b.tar.gz", url, "0" * 64, None, self.d)
                 self.assertIn("non-HTTPS", str(cm.exception))
             op.assert_not_called()
+
+    def fetch(self, *answers):
+        """download() with urlopen giving each of answers in turn; the number of tries and the waits."""
+        for a in answers:
+            if isinstance(a, urllib.error.HTTPError):
+                self.addCleanup(a.close)
+        with mock.patch("urllib.request.urlopen", side_effect=answers) as op, \
+                mock.patch.object(t.sb.time, "sleep") as sleep, contextlib.redirect_stderr(io.StringIO()):
+            try:
+                t.download("https://example.invalid/a", self.d / "a")
+            finally:
+                self.tries, self.waits = op.call_count, [c.args[0] for c in sleep.call_args_list]
+
+    def test_a_transient_error_is_tried_again(self):
+        class Broken(io.BytesIO):       # the connection drops after the first block
+            def read(self, *a):
+                if self.tell():
+                    raise ConnectionResetError("reset")
+                return super().read(5)
+
+        for name, err in [("502", http_error(502)), ("429", http_error(429)), ("timeout", TimeoutError("timed out")),
+                          ("refused", urllib.error.URLError(ConnectionRefusedError("refused"))),
+                          ("partial", Broken(b"partial content"))]:
+            with self.subTest(name):
+                self.fetch(err, io.BytesIO(b"good"))
+                self.assertEqual((self.d / "a").read_bytes(), b"good")
+                self.assertEqual((self.tries, self.waits), (2, [5]))
+
+    def test_a_lasting_error_fails_after_the_last_try(self):
+        with self.assertRaisesRegex(t.FetchError, "502"):
+            self.fetch(*(http_error(502) for _ in range(9)))
+        self.assertEqual((self.tries, self.waits), (4, [5, 15, 30]))
+
+    def test_a_permanent_error_is_not_tried_again(self):
+        for err in (http_error(404), urllib.error.URLError(ssl.SSLCertVerificationError("bad certificate")),
+                    urllib.error.URLError(socket.gaierror("no such host"))):
+            with self.subTest(err=err), self.assertRaises(t.FetchError):
+                self.fetch(err)
+            self.assertEqual((self.tries, self.waits), (1, []))
 
 
 class UnpackSource(unittest.TestCase):
