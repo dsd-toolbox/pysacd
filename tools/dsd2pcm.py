@@ -69,7 +69,6 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -167,18 +166,9 @@ def workspace_version(src: Path) -> str:
 
 
 def download(url: str, dest: Path) -> None:
-    if not url.startswith("https://"):
-        raise FetchError(f"refusing a non-HTTPS URL: {url}")
     print(f"dsd2pcm: downloading {url}", file=sys.stderr)
-    req = urllib.request.Request(url, headers={"User-Agent": "pysacd-build"})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r, open(dest, "wb") as f:  # nosemgrep: dynamic-urllib-use-detected  # https only, checked above
-            total = 0
-            while block := r.read(1 << 20):
-                total += len(block)
-                if total > MAX_DOWNLOAD:
-                    raise FetchError(f"{url}: larger than {MAX_DOWNLOAD} bytes")
-                f.write(block)
+        sb.save_url(url, dest, MAX_DOWNLOAD, TIMEOUT)
     except OSError as e:
         raise FetchError(f"downloading {url} failed: {e}") from e
 

@@ -27,6 +27,12 @@ behaviour, and a patch version only adds or fixes. Each release on
   use. The pin now names the library's repository under dsd-toolbox, where the provenance of 1.4.0 is
   published; CI's `scarletbook provenance` job could not find the attestations of 1.3.4 there.
 
+### Fixed
+
+- Building from source tries a download of scarletbook, dsd2pcm or the pinned Rust toolchain again after a
+  temporary server or connection error (up to three more times, after 5, 15 and 30 seconds) instead of
+  failing on the first one.
+
 ## [0.6.1] - 2026-12-18
 
 ### Added
